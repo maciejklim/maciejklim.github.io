@@ -94,7 +94,7 @@
                 {{ .Summary | plainify | truncate 160 }}
                 {{ with $tags }}
                   <div class="pt-tags">
-                    {{ range . }}<button type="button" class="pt-tag" data-pt-pick="tags" data-value="{{ . | lower }}" title="Show posts tagged {{ . }}">#{{ . }}</button>{{ end }}
+                    {{ range . }}<button type="button" class="pt-tag" data-pt-pick="tags" data-value="{{ . | lower }}" title="Show posts tagged {{ . }}">{{ . }}</button>{{ end }}
                   </div>
                 {{ end }}
               </td>
@@ -155,9 +155,14 @@
     .posts-table .pt-new { display: inline-block; margin-left: .4rem; padding: 0 .4rem; border-radius: .25rem; font-size: .65rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; vertical-align: middle; color: #fff; background: rgba(var(--color-primary-600), 1); }
 
     .posts-table td.pt-col-summary { color: var(--pt-muted); line-height: 1.5; min-width: 16rem; }
-    .posts-table .pt-tags { margin-top: .4rem; display: flex; flex-wrap: wrap; gap: .15rem .6rem; }
-    .posts-table .pt-tag { background: none; border: 0; padding: 0; font-size: .75rem; color: var(--pt-muted); cursor: pointer; }
-    .posts-table .pt-tag:hover, .posts-table .pt-tag.is-active { color: var(--pt-accent); text-decoration: underline; }
+    .posts-table .pt-tags { margin-top: .5rem; display: flex; flex-wrap: wrap; gap: .35rem; }
+    .posts-table .pt-tag { border: 0; padding: .1rem .5rem; border-radius: .375rem; font-size: .72rem; line-height: 1.5; cursor: pointer;
+      background: rgba(var(--color-neutral-200), .7); color: rgba(var(--color-neutral-700), 1); }
+    .dark .posts-table .pt-tag { background: rgba(var(--color-neutral-700), .45); color: rgba(var(--color-neutral-300), 1); }
+    .posts-table .pt-tag:hover { background: rgba(var(--color-primary-100), 1); color: rgba(var(--color-primary-700), 1); }
+    .dark .posts-table .pt-tag:hover { background: rgba(var(--color-primary-900), .6); color: rgba(var(--color-primary-200), 1); }
+    .posts-table .pt-tag.is-active { background: rgba(var(--color-primary-600), 1); color: #fff; }
+    .dark .posts-table .pt-tag.is-active { background: rgba(var(--color-primary-500), 1); color: #fff; }
 
     .posts-table .pt-chip { display: inline-block; margin: 0 .25rem .25rem 0; padding: .1rem .55rem; border: 1px solid var(--pt-border); border-radius: 999px; font-size: .75rem; white-space: nowrap; background: none; color: inherit; cursor: pointer; }
     .posts-table .pt-chip:hover, .posts-table .pt-chip.is-active { border-color: var(--pt-accent); color: var(--pt-accent); }
