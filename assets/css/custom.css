@@ -478,3 +478,140 @@ pre.chroma span {
 
   background: transparent !important;
 }
+
+/* =========================
+   HOME PAGE (layouts/partials/home/profile.html)
+========================= */
+
+.home-intro {
+  max-width: 34rem;
+  margin: .75rem auto 0;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: rgb(var(--color-neutral-600));
+}
+
+html.dark .home-intro {
+  color: rgb(var(--color-neutral-300));
+}
+
+.home-cta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .75rem;
+  margin-top: 1.25rem;
+}
+
+.home-btn {
+  display: inline-block;
+  padding: .55rem 1.25rem;
+  border-radius: .5rem;
+  font-weight: 600;
+  font-size: .95rem;
+  text-decoration: none;
+  border: 1px solid rgb(var(--color-neutral-400));
+  color: rgb(var(--color-neutral-800));
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.home-btn:hover {
+  border-color: rgb(var(--color-neutral-600));
+  background-color: rgb(var(--color-neutral-200));
+}
+
+html.dark .home-btn {
+  border-color: rgb(var(--color-neutral-600));
+  color: rgb(var(--color-neutral-100));
+}
+
+html.dark .home-btn:hover {
+  border-color: rgb(var(--color-neutral-400));
+  background-color: rgb(var(--color-neutral-800));
+}
+
+.home-btn--primary,
+html.dark .home-btn--primary {
+  background-color: rgb(var(--color-primary-600));
+  border-color: rgb(var(--color-primary-600));
+  color: #fff;
+}
+
+.home-btn--primary:hover,
+html.dark .home-btn--primary:hover {
+  background-color: rgb(var(--color-primary-700));
+  border-color: rgb(var(--color-primary-700));
+}
+
+/* Tags are on the Insights table; keep the home cards to category, date and summary */
+.home-latest a[href*="/tags/"] {
+  display: none;
+}
+
+/* Certification strip under the latest posts */
+.home-certs {
+  margin: 4rem auto 1rem;
+  padding-top: 2.5rem;
+  border-top: 1px solid rgb(var(--color-neutral-300));
+  text-align: center;
+}
+
+html.dark .home-certs {
+  border-top-color: rgb(var(--color-neutral-800));
+}
+
+.home-certs__title {
+  font-size: .8rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: rgb(var(--color-neutral-500));
+  margin-bottom: 1.5rem;
+}
+
+.home-certs__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 1.5rem 1rem;
+}
+
+.home-certs__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .5rem;
+  margin: 0;
+  font-size: .78rem;
+  line-height: 1.3;
+  color: rgb(var(--color-neutral-600));
+}
+
+html.dark .home-certs__item {
+  color: rgb(var(--color-neutral-400));
+}
+
+.home-certs__item img {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  margin: 0;
+}
+
+.home-certs__more {
+  display: inline-block;
+  margin-top: 1.75rem;
+  font-size: .9rem;
+  color: rgb(var(--color-primary-600));
+  text-decoration: none;
+}
+
+html.dark .home-certs__more {
+  color: rgb(var(--color-primary-400));
+}
+
+.home-certs__more:hover {
+  text-decoration: underline;
+}

@@ -1,0 +1,18 @@
+# Certification strip on the home page (layouts/partials/home/profile.html).
+# The full list with groupings lives on content/about.md.
+- name: CompTIA Security+
+  logo: /img/cert-comptia-sec-plus.png
+- name: MS-102 Microsoft 365
+  logo: /img/cert-ms-102.svg
+- name: Active Directory Domain Services
+  logo: /img/cert-adds.svg
+- name: DNSFilter Certified
+  logo: /img/cert-dnsfilter.png
+- name: ConnectSecure Administrator
+  logo: /img/cert-connectsecure.png
+- name: Sophos Firewall Engineer
+  logo: /img/cert-sophos.png
+- name: Sophos Firewall Technician
+  logo: /img/cert-sophos.png
+- name: LastPass Deployment Specialist
+  logo: /img/cert-lastpass.png

@@ -30,13 +30,34 @@
       {{ . | markdownify }}
     </h2>
     {{ end }}
-    <div class="mt-1 text-2xl">
+    {{ with .Site.Params.homepage.intro }}
+    <p class="home-intro">{{ . }}</p>
+    {{ end }}
+    <div class="home-cta">
+      <a class="home-btn home-btn--primary" href="{{ "/insights/" | relLangURL }}">Read insights</a>
+      <a class="home-btn" href="{{ "/about/" | relLangURL }}">About me</a>
+    </div>
+    <div class="mt-3 text-2xl">
       {{ partialCached "author-links.html" . }}
     </div>
   </header>
   <section class="prose dark:prose-invert w-full">{{ .Content }}</section>
 </article>
-<section>
-  {{ partial "category-buttons.html" . }}
+<section class="home-latest">
   {{ partial "recent-articles/main.html" . }}
 </section>
+
+{{ with hugo.Data.certifications }}
+<section class="home-certs" aria-labelledby="home-certs-title">
+  <h2 id="home-certs-title" class="home-certs__title">Certifications</h2>
+  <ul class="home-certs__list">
+    {{ range . }}
+    <li class="home-certs__item">
+      <img src="{{ .logo | relURL }}" alt="" width="56" height="56" loading="lazy">
+      <span>{{ .name }}</span>
+    </li>
+    {{ end }}
+  </ul>
+  <a class="home-certs__more" href="{{ "/about/" | relLangURL }}">See all on the About page →</a>
+</section>
+{{ end }}

@@ -53,11 +53,13 @@ forgejoDefaultServer = "https://v11.next.forgejo.org"
   layout = "profile" # valid options: page, profile, hero, card, background, custom
   # homepageImage = "bg-2.jpg" # used in: hero, and card
   showRecent = true
-  showRecentItems = 20
+  showRecentItems = 6
   showMoreLink = true
   showMoreLinkDest = "/insights/"
+  # Intro line under the headline on the home page (layouts/partials/home/profile.html)
+  intro = "Field notes from real investigations: Windows forensics, Microsoft 365 compromise and practical hardening."
   cardView = true
-  cardViewScreenWidth = true
+  cardViewScreenWidth = false
   layoutBackgroundBlur = true # only used when layout equals background
   disableHeroImageFilter = false # only used when layout equals hero
 
