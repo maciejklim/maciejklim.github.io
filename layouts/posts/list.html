@@ -1,0 +1,282 @@
+{{/*
+  Posts index as a searchable, filterable, sortable table.
+  Overrides the Blowfish list layout for the /posts/ section only.
+  All posts render server-side; filtering, sorting, "New" badges and
+  "Show more" run in the browser.
+*/}}
+{{ define "main" }}
+  {{ .Scratch.Set "scope" "list" }}
+
+  <header>
+    <h1 class="mt-5 text-4xl font-extrabold text-neutral-900 dark:text-neutral">{{ .Title }}</h1>
+  </header>
+
+  {{ with .Content }}
+    <section class="prose dark:prose-invert mt-4 max-w-prose">{{ . }}</section>
+  {{ end }}
+
+  {{ $pages := .RegularPages.ByDate.Reverse }}
+
+  {{/* Collect categories, tags and years used in this section for the filters */}}
+  {{ $allCats := slice }}
+  {{ $allTags := slice }}
+  {{ $years := slice }}
+  {{ range $pages }}
+    {{ with .Params.categories }}{{ $allCats = $allCats | append (cond (reflect.IsSlice .) . (slice .)) }}{{ end }}
+    {{ with .Params.tags }}{{ $allTags = $allTags | append (cond (reflect.IsSlice .) . (slice .)) }}{{ end }}
+    {{ $years = $years | append (.Date.Format "2006") }}
+  {{ end }}
+  {{ $allCats = $allCats | uniq | sort }}
+  {{ $allTags = $allTags | uniq | sort }}
+  {{ $years = sort ($years | uniq) "value" "desc" }}
+
+  <section class="posts-table mt-8" data-posts-table data-page-size="20" data-new-days="30">
+    <div class="pt-controls">
+      <label class="pt-field pt-search">
+        <span class="pt-label">Search</span>
+        <input type="search" placeholder="Search title, summary, category or tag…" data-pt-search autocomplete="off">
+      </label>
+      <label class="pt-field">
+        <span class="pt-label">Category</span>
+        <select data-pt-filter="category">
+          <option value="">All categories</option>
+          {{ range $allCats }}<option value="{{ . | lower }}">{{ . }}</option>{{ end }}
+        </select>
+      </label>
+      <label class="pt-field">
+        <span class="pt-label">Tag</span>
+        <select data-pt-filter="tags">
+          <option value="">All tags</option>
+          {{ range $allTags }}<option value="{{ . | lower }}">{{ . }}</option>{{ end }}
+        </select>
+      </label>
+      <label class="pt-field">
+        <span class="pt-label">Year</span>
+        <select data-pt-filter="year">
+          <option value="">All years</option>
+          {{ range $years }}<option value="{{ . }}">{{ . }}</option>{{ end }}
+        </select>
+      </label>
+    </div>
+
+    <div class="pt-status">
+      <p class="pt-count" aria-live="polite" data-pt-count></p>
+      <button type="button" class="pt-clear" data-pt-clear hidden>Clear filters</button>
+    </div>
+
+    <div class="pt-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th class="pt-col-title"><button type="button" data-pt-sort="title">Title<span aria-hidden="true"></span></button></th>
+            <th class="pt-col-summary">Summary</th>
+            <th class="pt-col-cat"><button type="button" data-pt-sort="category">Category<span aria-hidden="true"></span></button></th>
+            <th class="pt-col-date"><button type="button" data-pt-sort="date" aria-sort="descending">Date<span aria-hidden="true"></span></button></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{ range $pages }}
+            {{ $cats := slice }}
+            {{ with .Params.categories }}{{ $cats = cond (reflect.IsSlice .) . (slice .) }}{{ end }}
+            {{ $tags := slice }}
+            {{ with .Params.tags }}{{ $tags = cond (reflect.IsSlice .) . (slice .) }}{{ end }}
+            <tr data-title="{{ .Title | lower }}"
+                data-date="{{ .Date.Format "2006-01-02" }}"
+                data-year="{{ .Date.Format "2006" }}"
+                data-category="{{ delimit $cats "|" | lower }}"
+                data-tags="{{ delimit $tags "|" | lower }}"
+                data-text="{{ printf "%s %s %s %s" .Title .Summary (delimit $cats " ") (delimit $tags " ") | plainify | lower }}">
+              <td class="pt-col-title">
+                <a {{ with .Params.externalUrl }}href="{{ . }}" target="_blank" rel="external"{{ else }}href="{{ .RelPermalink }}"{{ end }}>{{ .Title | emojify }}</a>
+                <span class="pt-new" hidden>New</span>
+              </td>
+              <td class="pt-col-summary">
+                {{ .Summary | plainify | truncate 160 }}
+                {{ with $tags }}
+                  <div class="pt-tags">
+                    {{ range . }}<button type="button" class="pt-tag" data-pt-pick="tags" data-value="{{ . | lower }}" title="Show posts tagged {{ . }}">#{{ . }}</button>{{ end }}
+                  </div>
+                {{ end }}
+              </td>
+              <td class="pt-col-cat">
+                {{ range $cats }}<button type="button" class="pt-chip" data-pt-pick="category" data-value="{{ . | lower }}" title="Show {{ . }} posts">{{ . }}</button>{{ end }}
+              </td>
+              <td class="pt-col-date">
+                <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "Jan 2, 2006" }}</time>
+                <span class="pt-read">{{ .ReadingTime }} min read</span>
+              </td>
+            </tr>
+          {{ end }}
+          <tr class="pt-empty" hidden data-pt-empty><td colspan="4">No posts match your search.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pt-more-wrap">
+      <button type="button" class="pt-more" data-pt-more hidden></button>
+    </div>
+  </section>
+
+  <style>
+    .posts-table { --pt-border: rgba(var(--color-neutral-300), 1); --pt-muted: rgba(var(--color-neutral-500), 1); --pt-head: rgba(var(--color-neutral-100), 1); --pt-hover: rgba(var(--color-primary-50), 1); --pt-accent: rgba(var(--color-primary-600), 1); --pt-strong: rgba(var(--color-neutral-900), 1); }
+    .dark .posts-table { --pt-border: rgba(var(--color-neutral-700), 1); --pt-muted: rgba(var(--color-neutral-400), 1); --pt-head: rgba(var(--color-neutral-800), 1); --pt-hover: rgba(var(--color-neutral-800), .6); --pt-accent: rgba(var(--color-primary-400), 1); --pt-strong: rgba(var(--color-neutral-100), 1); }
+
+    .posts-table .pt-controls { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; }
+    .posts-table .pt-field { display: flex; flex-direction: column; gap: .25rem; min-width: 9.5rem; }
+    .posts-table .pt-search { flex: 1 1 16rem; }
+    .posts-table .pt-label { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--pt-muted); }
+    .posts-table input, .posts-table select {
+      width: 100%; padding: .55rem .75rem; border: 1px solid var(--pt-border); border-radius: .375rem;
+      background: transparent; color: inherit; font-size: .95rem;
+    }
+    .posts-table select option { color: #111; }
+    .posts-table input:focus, .posts-table select:focus { outline: 2px solid var(--pt-accent); outline-offset: 1px; }
+
+    .posts-table .pt-status { display: flex; align-items: center; gap: 1rem; margin: 1rem 0 .5rem; }
+    .posts-table .pt-count { margin: 0; font-size: .85rem; color: var(--pt-muted); }
+    .posts-table .pt-clear { font-size: .85rem; color: var(--pt-accent); text-decoration: underline; cursor: pointer; background: none; border: 0; padding: 0; }
+
+    .posts-table .pt-scroll { overflow-x: auto; border: 1px solid var(--pt-border); border-radius: .5rem; }
+    .posts-table table { width: 100%; border-collapse: collapse; font-size: .95rem; margin: 0; }
+    .posts-table th { background: var(--pt-head); text-align: left; padding: 0; border-bottom: 1px solid var(--pt-border); white-space: nowrap; }
+    .posts-table th button { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer; }
+    .posts-table th button, .posts-table th.pt-col-summary { padding: .7rem 1rem; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+    .posts-table th button:focus-visible { outline: 2px solid var(--pt-accent); outline-offset: -2px; }
+    .posts-table th button span::after { content: "↕"; margin-left: .35rem; opacity: .35; }
+    .posts-table th button[aria-sort="ascending"] span::after { content: "↑"; opacity: 1; }
+    .posts-table th button[aria-sort="descending"] span::after { content: "↓"; opacity: 1; }
+    .posts-table td { padding: .75rem 1rem; border-top: 1px solid var(--pt-border); vertical-align: top; }
+    .posts-table tbody tr:first-child td { border-top: 0; }
+    .posts-table tbody tr:hover { background: var(--pt-hover); }
+
+    .posts-table td.pt-col-title { min-width: 14rem; }
+    .posts-table .pt-col-title a { font-weight: 600; text-decoration: none; color: var(--pt-strong); }
+    .posts-table .pt-col-title a:hover { color: var(--pt-accent); text-decoration: underline; }
+    .posts-table .pt-new { display: inline-block; margin-left: .4rem; padding: 0 .4rem; border-radius: .25rem; font-size: .65rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; vertical-align: middle; color: #fff; background: rgba(var(--color-primary-600), 1); }
+
+    .posts-table td.pt-col-summary { color: var(--pt-muted); line-height: 1.5; min-width: 16rem; }
+    .posts-table .pt-tags { margin-top: .4rem; display: flex; flex-wrap: wrap; gap: .15rem .6rem; }
+    .posts-table .pt-tag { background: none; border: 0; padding: 0; font-size: .75rem; color: var(--pt-muted); cursor: pointer; }
+    .posts-table .pt-tag:hover, .posts-table .pt-tag.is-active { color: var(--pt-accent); text-decoration: underline; }
+
+    .posts-table .pt-chip { display: inline-block; margin: 0 .25rem .25rem 0; padding: .1rem .55rem; border: 1px solid var(--pt-border); border-radius: 999px; font-size: .75rem; white-space: nowrap; background: none; color: inherit; cursor: pointer; }
+    .posts-table .pt-chip:hover, .posts-table .pt-chip.is-active { border-color: var(--pt-accent); color: var(--pt-accent); }
+
+    .posts-table td.pt-col-date { white-space: nowrap; color: var(--pt-muted); }
+    .posts-table .pt-read { display: block; font-size: .75rem; opacity: .8; }
+
+    .posts-table .pt-empty td { text-align: center; padding: 2rem; color: var(--pt-muted); font-style: italic; }
+    .posts-table .pt-more-wrap { text-align: center; margin-top: 1rem; }
+    .posts-table .pt-more { padding: .5rem 1.25rem; border: 1px solid var(--pt-border); border-radius: .375rem; background: none; color: inherit; font-size: .9rem; cursor: pointer; }
+    .posts-table .pt-more:hover { border-color: var(--pt-accent); color: var(--pt-accent); }
+
+    @media (max-width: 768px) {
+      .posts-table .pt-col-summary { display: none; }
+      .posts-table .pt-field { min-width: 0; flex: 1 1 30%; }
+      .posts-table .pt-search { flex-basis: 100%; }
+    }
+  </style>
+
+  <script>
+    (function () {
+      var root = document.querySelector("[data-posts-table]");
+      if (!root) return;
+      var PAGE = parseInt(root.dataset.pageSize, 10) || 20;
+      var NEW_DAYS = parseInt(root.dataset.newDays, 10) || 30;
+      var search = root.querySelector("[data-pt-search]");
+      var selects = {};
+      root.querySelectorAll("[data-pt-filter]").forEach(function (s) { selects[s.dataset.ptFilter] = s; });
+      var count = root.querySelector("[data-pt-count]");
+      var clearBtn = root.querySelector("[data-pt-clear]");
+      var moreBtn = root.querySelector("[data-pt-more]");
+      var tbody = root.querySelector("tbody");
+      var empty = root.querySelector("[data-pt-empty]");
+      var rows = Array.prototype.slice.call(tbody.querySelectorAll("tr:not([data-pt-empty])"));
+      var sortButtons = root.querySelectorAll("[data-pt-sort]");
+      var limit = PAGE;
+
+      // "New" badge: computed in the visitor's browser so it stays accurate without a rebuild
+      var cutoff = Date.now() - NEW_DAYS * 864e5;
+      rows.forEach(function (r) {
+        if (Date.parse(r.dataset.date) >= cutoff) r.querySelector(".pt-new").hidden = false;
+      });
+
+      // Restore filters from the URL (?q=&category=&tags=&year=) so filtered views are shareable
+      var params = new URLSearchParams(location.search);
+      search.value = params.get("q") || "";
+      Object.keys(selects).forEach(function (k) {
+        var v = (params.get(k) || "").toLowerCase();
+        if (Array.prototype.some.call(selects[k].options, function (o) { return o.value === v; })) selects[k].value = v;
+      });
+
+      function matches(r, terms) {
+        if (!terms.every(function (t) { return r.dataset.text.indexOf(t) !== -1; })) return false;
+        return Object.keys(selects).every(function (k) {
+          var v = selects[k].value;
+          return !v || r.dataset[k].split("|").indexOf(v) !== -1;
+        });
+      }
+
+      function render() {
+        var terms = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+        var total = 0, shown = 0;
+        rows.forEach(function (r) {
+          var ok = matches(r, terms);
+          if (ok) total++;
+          var show = ok && total <= limit;
+          r.hidden = !show;
+          if (show) shown++;
+        });
+        empty.hidden = total !== 0;
+        count.textContent = "Showing " + shown + " of " + total + (total === rows.length ? " posts" : " matching posts (" + rows.length + " total)");
+        var remaining = total - shown;
+        moreBtn.hidden = remaining <= 0;
+        moreBtn.textContent = "Show more (" + remaining + " more)";
+
+        // Highlight chips that match the active filters
+        root.querySelectorAll("[data-pt-pick]").forEach(function (b) {
+          b.classList.toggle("is-active", selects[b.dataset.ptPick].value === b.dataset.value);
+        });
+
+        var p = new URLSearchParams(), active = false;
+        if (search.value.trim()) { p.set("q", search.value.trim()); active = true; }
+        Object.keys(selects).forEach(function (k) { if (selects[k].value) { p.set(k, selects[k].value); active = true; } });
+        clearBtn.hidden = !active;
+        var qs = p.toString();
+        history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+      }
+
+      function refilter() { limit = PAGE; render(); }
+
+      function sortBy(btn) {
+        var key = btn.dataset.ptSort;
+        var dir = btn.getAttribute("aria-sort") === "ascending" ? "descending" : "ascending";
+        sortButtons.forEach(function (b) { b.removeAttribute("aria-sort"); });
+        btn.setAttribute("aria-sort", dir);
+        var m = dir === "ascending" ? 1 : -1;
+        rows.sort(function (a, b) { return a.dataset[key].localeCompare(b.dataset[key]) * m; });
+        rows.forEach(function (r) { tbody.insertBefore(r, empty); });
+        render();
+      }
+
+      search.addEventListener("input", refilter);
+      Object.keys(selects).forEach(function (k) { selects[k].addEventListener("change", refilter); });
+      sortButtons.forEach(function (b) { b.addEventListener("click", function () { sortBy(b); }); });
+      moreBtn.addEventListener("click", function () { limit += PAGE; render(); });
+      clearBtn.addEventListener("click", function () {
+        search.value = "";
+        Object.keys(selects).forEach(function (k) { selects[k].value = ""; });
+        refilter();
+      });
+      // Clicking a category chip or tag toggles that filter
+      root.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-pt-pick]");
+        if (!b) return;
+        var s = selects[b.dataset.ptPick];
+        s.value = s.value === b.dataset.value ? "" : b.dataset.value;
+        refilter();
+      });
+      render();
+    })();
+  </script>
+{{ end }}
