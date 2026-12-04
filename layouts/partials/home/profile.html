@@ -53,7 +53,7 @@
   <ul class="home-certs__list">
     {{ range . }}
     <li class="home-certs__item">
-      <img src="{{ .logo | relURL }}" alt="" width="56" height="56" loading="lazy">
+      <img class="nozoom" src="{{ .logo | relURL }}" alt="" width="56" height="56" loading="lazy" draggable="false">
       <span>{{ .name }}</span>
     </li>
     {{ end }}

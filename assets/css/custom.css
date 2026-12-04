@@ -573,9 +573,26 @@ html.dark .home-certs {
   list-style: none;
   margin: 0;
   padding: 0;
+  /* Even rows for 8 logos: 2 per row on phones, 4 + 4 on medium screens,
+     all 8 in one row on wide screens */
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.5rem 1rem;
+}
+
+@media (min-width: 560px) {
+  .home-certs__list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-width: 40rem;
+    margin: 0 auto;
+  }
+}
+
+@media (min-width: 1100px) {
+  .home-certs__list {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    max-width: none;
+  }
 }
 
 .home-certs__item {
@@ -598,6 +615,8 @@ html.dark .home-certs__item {
   height: 56px;
   object-fit: contain;
   margin: 0;
+  cursor: default;
+  pointer-events: none;
 }
 
 .home-certs__more {
