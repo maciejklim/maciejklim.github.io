@@ -6,6 +6,7 @@ categories: ["Industry Trends"]
 tags: ["Cyber Insurance", "Threat Landscape"]
 draft: false
 slug: "What Cyber Insurance Is Seeing In 2026"
+aliases: ["/posts/what-cyber-insurance-is-seeing-in-2026/"]
 ---
 
 > Table of Contents

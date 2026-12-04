@@ -5,6 +5,7 @@ summary: "Quick DFIR technique to review PowerShell command history on Windows e
 categories: ["Digital Forensics"]
 tags: ["Windows", "Artifacts", "PowerShell"]
 slug: "Windows Powershell Forensics"
+aliases: ["/posts/windows-powershell-forensics/"]
 ---
 
 > Table of Contents

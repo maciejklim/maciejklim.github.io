@@ -5,6 +5,7 @@ summary: From fake M365 login pages to QR-code scams. Discover the top phishing 
 categories: ["Industry Trends"]
 tags: ["Phishing", "Microsoft 365", "Threat Landscape"]
 slug: "Phishing Trends Observed in 2025"
+aliases: ["/posts/phishing-trends-observed-in-2025/"]
 ---
 
 > Table of Contents

@@ -5,6 +5,7 @@ summary: "Unused Windows features can quietly become RCE's."
 categories: ["Mitigation"]
 tags: ["Windows", "RCE", "Vulnerability Management", "Blue Team"]
 slug: "CVE-2024-30080-Microsoft-Message-Queueing-Remote-Code-Execution"
+aliases: ["/posts/cve-2024-30080-microsoft-message-queueing-remote-code-execution/"]
 ---
 
 > Table of Contents

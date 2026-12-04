@@ -5,6 +5,7 @@ summary: "Use netsh to analyze saved WiFi profiles and reconstruct wifi connecti
 categories: ["Digital Forensics"]
 tags: ["Windows", "Artifacts", "WiFi"]
 slug: "Windows WiFi Forensics"
+aliases: ["/posts/windows-wifi-forensics/"]
 ---
 
 > Table of Contents

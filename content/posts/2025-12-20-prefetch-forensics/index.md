@@ -6,6 +6,7 @@ categories: ["Digital Forensics"]
 tags: ["Windows", "Artifacts", "Prefetch"]
 slug: "Windows Prefetch Forensics"
 
+aliases: ["/posts/windows-prefetch-forensics/"]
 ---
 
 > Table of Contents

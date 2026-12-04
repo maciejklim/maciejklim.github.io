@@ -5,6 +5,7 @@ summary: "Analyzing SRUM database to reconstruct per-process network usage and s
 categories: ["Digital Forensics"]
 tags: ["Windows", "Artifacts", "SRUM"]
 slug: "Windows SRUM Forensics"
+aliases: ["/posts/windows-srum-forensics/"]
 ---
 
 > Table of Contents

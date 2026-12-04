@@ -5,6 +5,7 @@ summary: "Understanding Adversary-in-the-Middle attacks against M365 in real-wor
 categories: ["Incident Response"]
 tags: ["Microsoft 365", "Entra ID", "AiTM", "Phishing", "Identity"]
 slug: "Incident Response Case Study-1"
+aliases: ["/posts/incident-response-case-study-1/"]
 ---
 
 > Table of Contents

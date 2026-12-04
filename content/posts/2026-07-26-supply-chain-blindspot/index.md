@@ -5,6 +5,7 @@ summary: "Why trusted developer tools are becoming a new enterprise attack surfa
 categories: ["Industry Trends"]
 tags: ["Supply Chain", "Threat Landscape"]
 slug: "Inside the Supply Chain Blind Spot"
+aliases: ["/posts/inside-the-supply-chain-blind-spot/"]
 ---
 
 > Table of Contents

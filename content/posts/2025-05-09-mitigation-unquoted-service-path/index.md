@@ -5,6 +5,7 @@ summary: "Windows doesn’t forgive sloppy service paths. Learn how a single mis
 categories: ["Mitigation"]
 tags: ["Windows", "Privilege Escalation", "Vulnerability Management", "Blue Team"]
 slug: "CVE-2023-3438-Unquoted-Service-Path"
+aliases: ["/posts/cve-2023-3438-unquoted-service-path/"]
 ---
 > Table of Contents
 - [Threat Overview](#threat-overview)

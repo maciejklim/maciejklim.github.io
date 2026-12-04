@@ -5,6 +5,7 @@ summary: "Learn how to identify historical USB activity, including tracing conne
 categories: ["Digital Forensics"]
 tags: ["Windows", "Artifacts", "USB", "Registry"]
 slug: "Windows USB Forensics"
+aliases: ["/posts/windows-usb-forensics/"]
 ---
 
 > Table of Contents

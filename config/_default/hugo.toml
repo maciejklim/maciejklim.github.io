@@ -69,3 +69,9 @@ favicon = "favicon.ico"
       name = 'fragmentrefs'
       type = 'fragments'
       weight = 10
+# The posts section is published as "Insights". Old /posts/ URLs redirect via aliases.
+[permalinks]
+  [permalinks.page]
+    posts = "/insights/:slug/"
+  [permalinks.section]
+    posts = "/insights/"

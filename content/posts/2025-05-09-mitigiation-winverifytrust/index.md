@@ -5,6 +5,7 @@ summary: "When signature validation is lax, detection breaks. See what defenders
 categories: ["Mitigation"]
 tags: ["Windows", "Code Signing", "Vulnerability Management", "Blue Team"]
 slug: "CVE-2013-3900-WinVerifyTrust-Signature-Validation"
+aliases: ["/posts/cve-2013-3900-winverifytrust-signature-validation/"]
 ---
 
 > Table of Contents
