@@ -118,8 +118,12 @@
   </section>
 
   <style>
-    .posts-table { --pt-border: rgba(var(--color-neutral-300), 1); --pt-muted: rgba(var(--color-neutral-500), 1); --pt-head: rgba(var(--color-neutral-100), 1); --pt-hover: rgba(var(--color-primary-50), 1); --pt-accent: rgba(var(--color-primary-600), 1); --pt-strong: rgba(var(--color-neutral-900), 1); }
-    .dark .posts-table { --pt-border: rgba(var(--color-neutral-700), 1); --pt-muted: rgba(var(--color-neutral-400), 1); --pt-head: rgba(var(--color-neutral-800), 1); --pt-hover: rgba(var(--color-neutral-800), .6); --pt-accent: rgba(var(--color-primary-400), 1); --pt-strong: rgba(var(--color-neutral-100), 1); }
+    /* Header row is a high-contrast band: dark slate with white labels in light
+       mode, inverted (light band, dark labels) in dark mode */
+    .posts-table { --pt-head: #101828; --pt-head-text: #fff; }
+    .dark .posts-table { --pt-head: rgba(var(--color-neutral-100), 1); --pt-head-text: rgba(var(--color-neutral-900), 1); }
+    .posts-table { --pt-border: rgba(var(--color-neutral-300), 1); --pt-muted: rgba(var(--color-neutral-500), 1); --pt-hover: rgba(var(--color-primary-50), 1); --pt-accent: rgba(var(--color-primary-600), 1); --pt-strong: rgba(var(--color-neutral-900), 1); }
+    .dark .posts-table { --pt-border: rgba(var(--color-neutral-700), 1); --pt-muted: rgba(var(--color-neutral-400), 1); --pt-hover: rgba(var(--color-neutral-800), .6); --pt-accent: rgba(var(--color-primary-400), 1); --pt-strong: rgba(var(--color-neutral-100), 1); }
 
     .posts-table .pt-controls { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; }
     .posts-table .pt-field { display: flex; flex-direction: column; gap: .25rem; min-width: 9.5rem; }
@@ -145,10 +149,10 @@
     /* Blowfish v3 sets tables to display:block, which lets the columns shrink to
        their content; .pt-scroll already handles overflow, so use a real table */
     .posts-table table { display: table; width: 100%; border-collapse: collapse; font-size: .95rem; margin: 0; }
-    .posts-table th { background: var(--pt-head); text-align: left; padding: 0; border-bottom: 1px solid var(--pt-border); white-space: nowrap; }
+    .posts-table th { background: var(--pt-head); color: var(--pt-head-text); text-align: left; padding: 0; border-bottom: 0; white-space: nowrap; }
     .posts-table th button { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer; }
-    .posts-table th button, .posts-table th.pt-col-summary { padding: .7rem 1rem; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
-    .posts-table th button:focus-visible { outline: 2px solid var(--pt-accent); outline-offset: -2px; }
+    .posts-table th button, .posts-table th.pt-col-summary { padding: 1rem; font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--pt-head-text); }
+    .posts-table th button:focus-visible { outline: 2px solid var(--pt-head-text); outline-offset: -4px; }
     .posts-table th button span::after { content: "↕"; margin-left: .35rem; opacity: .35; }
     .posts-table th button[aria-sort="ascending"] span::after { content: "↑"; opacity: 1; }
     .posts-table th button[aria-sort="descending"] span::after { content: "↓"; opacity: 1; }
