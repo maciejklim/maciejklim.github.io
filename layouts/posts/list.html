@@ -129,7 +129,12 @@
       width: 100%; padding: .55rem .75rem; border: 1px solid var(--pt-border); border-radius: .375rem;
       background: transparent; color: inherit; font-size: .95rem;
     }
-    .posts-table select option { color: #111; }
+    /* Dropdown lists: give the open list explicit colours per theme so the
+       options never end up dark-on-dark or light-on-light */
+    .posts-table select { color-scheme: light; }
+    .posts-table select option { background: #fff; color: rgba(var(--color-neutral-900), 1); }
+    .dark .posts-table select { color-scheme: dark; }
+    .dark .posts-table select option { background: rgba(var(--color-neutral-800), 1); color: rgba(var(--color-neutral-100), 1); }
     .posts-table input:focus, .posts-table select:focus { outline: 2px solid var(--pt-accent); outline-offset: 1px; }
 
     .posts-table .pt-status { display: flex; align-items: center; gap: 1rem; margin: 1rem 0 .5rem; }
@@ -137,7 +142,9 @@
     .posts-table .pt-clear { font-size: .85rem; color: var(--pt-accent); text-decoration: underline; cursor: pointer; background: none; border: 0; padding: 0; }
 
     .posts-table .pt-scroll { overflow-x: auto; border: 1px solid var(--pt-border); border-radius: .5rem; }
-    .posts-table table { width: 100%; border-collapse: collapse; font-size: .95rem; margin: 0; }
+    /* Blowfish v3 sets tables to display:block, which lets the columns shrink to
+       their content; .pt-scroll already handles overflow, so use a real table */
+    .posts-table table { display: table; width: 100%; border-collapse: collapse; font-size: .95rem; margin: 0; }
     .posts-table th { background: var(--pt-head); text-align: left; padding: 0; border-bottom: 1px solid var(--pt-border); white-space: nowrap; }
     .posts-table th button { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer; }
     .posts-table th button, .posts-table th.pt-col-summary { padding: .7rem 1rem; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
@@ -150,6 +157,11 @@
     .posts-table tbody tr:hover { background: var(--pt-hover); }
 
     .posts-table td.pt-col-title { min-width: 14rem; }
+    /* Fixed column proportions so the header keeps its shape when no rows match;
+       Summary takes the remaining width */
+    .posts-table th.pt-col-title { width: 30%; }
+    .posts-table th.pt-col-cat { width: 15%; }
+    .posts-table th.pt-col-date { width: 12%; }
     .posts-table .pt-col-title a { font-weight: 600; text-decoration: none; color: var(--pt-strong); }
     .posts-table .pt-col-title a:hover { color: var(--pt-accent); text-decoration: underline; }
     .posts-table .pt-new { display: inline-block; margin-left: .4rem; padding: 0 .4rem; border-radius: .25rem; font-size: .65rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; vertical-align: middle; color: #fff; background: rgba(var(--color-primary-600), 1); }
@@ -175,6 +187,10 @@
 
     @media (max-width: 768px) {
       .posts-table .pt-col-summary { display: none; }
+      /* Summary is hidden, so the visible columns must add up to 100% */
+      .posts-table th.pt-col-title { width: 50%; }
+      .posts-table th.pt-col-cat { width: 27%; }
+      .posts-table th.pt-col-date { width: 23%; }
       .posts-table .pt-field { min-width: 0; flex: 1 1 30%; }
       .posts-table .pt-search { flex-basis: 100%; }
     }
