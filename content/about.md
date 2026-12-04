@@ -59,7 +59,7 @@ This blog is where I document incident response case studies, forensic investiga
 <div class="about-skills">
 {{< button >}}REST APIs{{< /button >}}
 {{< button >}}PowerShell{{< /button >}}
-{{< button >}}Workflow Automation{{< /button >}}
+{{< button >}}Power Automate{{< /button >}}
 {{< button >}}Desktop Applications{{< /button >}}
 </div>
 </div>
