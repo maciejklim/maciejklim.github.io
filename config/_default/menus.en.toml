@@ -75,7 +75,7 @@
   weight = 10
 
 [[main]]
-  name = "Blog"
+  name = "Insights"
   pageRef = "posts"
   weight = 20
 
