@@ -182,12 +182,11 @@
   function tags(i, max = 6) {
     const out = [];
     const n = new Set(i.news.map((x) => x.source)).size;
-    if (Date.now() - new Date(i.first_seen) < 864e5) out.push(["new", "NEW", "First seen in the last 24 hours."]);
     if (i.exploitation === "confirmed") out.push(["bad", "Exploited", i.kev ? `CISA confirms attackers are using it. Patch by ${i.kev.due}.` : "CISA confirms attackers are using it."]);
     else if (i.exploitation === "reported") out.push(["bad", "Exploitation reported", "News reports say attackers are using it. Not yet confirmed by CISA."]);
     else if (i.exploitation === "poc") out.push(["warn", "Public PoC", "Public proof-of-concept exploit code exists."]);
     if (i.cvss != null) out.push([i.cvss >= 9 ? "warn" : "", `CVSS ${i.cvss.toFixed(1)}`, "Severity score from 0 to 10. 9+ is critical."]);
-    if (i.epss != null && i.epss >= 0.01) out.push(["", `EPSS ${Math.round(i.epss * 100)}%`, "Predicted chance attackers exploit it in the next 30 days."]);
+    if (i.epss != null) out.push([i.epss >= 0.1 ? "warn" : "", `EPSS ${i.epss < 0.01 ? "<1" : Math.round(i.epss * 100)}%`, "Predicted chance attackers exploit it in the next 30 days."]);
     if (n) out.push(["", `${n} outlet${n > 1 ? "s" : ""}`, `Covered by ${n} news site${n > 1 ? "s" : ""}: ${[...new Set(i.news.map((x) => x.source))].join(", ")}.`]);
     return out.slice(0, max).map(([c, t, tip]) => h("span", { class: `tag ${c}`, title: tip }, t));
   }
@@ -282,7 +281,7 @@
         h("div", { class: "lm" },
           impact(i) ? h("span", {}, impact(i)) : null,
           h("a", { class: "nowrap id", href: linkFor(i), target: "_blank", rel: "noopener" }, i.id),
-          tags(i, 2))),
+          tags(i, 3))),
     );
   }
 
