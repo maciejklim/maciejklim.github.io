@@ -504,14 +504,110 @@
     if (fresh.length && document.hidden) { hiddenNew.push(...fresh); flagTitle(); }
   }
 
+  // Clicking an alert opens the full story: what it is, why it's urgent, where the fix is.
   function showFinding(f) {
-    if (f.url) { window.open(f.url, "_blank", "noopener"); return; }
-    const el = document.querySelector(`.card[data-id="${f.id}"]:not([hidden]), .lines li[data-id="${f.id}"]:not([hidden])`);
-    if (!el) { openMore(f.id); return; } // not on screen: show it in search
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
-    el.classList.remove("flash");
-    void el.offsetWidth; // restart the animation
-    el.classList.add("flash");
+    if (f.url) {
+      const sg = (feed?.signals || []).find((x) => x.url === f.url);
+      showSignal(sg || { title: f.title, url: f.url, source: "", date: new Date().toISOString(), text: f.reason });
+      return;
+    }
+    const i = feed?.items.find((x) => x.id === f.id);
+    if (i) showDetail(i); else openMore(f.id); // dropped out of the feed: fall back to search
+  }
+
+  // Date-only values ("2026-12-12", CISA due dates) are calendar days: don't shift them by time zone.
+  const fmtDate = (iso) => {
+    if (!iso) return "unknown";
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(...iso.split("-").map((x, k) => +x - (k === 1 ? 1 : 0))) : new Date(iso);
+    return d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+  };
+  function exploitLine(i) {
+    if (i.exploitation === "confirmed") return i.kev ? `Yes. CISA confirms attacks; patch by ${fmtDate(i.kev.due)}.` : "Yes. CISA confirms attacks.";
+    if (i.exploitation === "reported") return "Reported in the news, not yet confirmed by CISA.";
+    if (i.exploitation === "poc") return "Public proof-of-concept code exists. No confirmed attacks yet.";
+    return "No known attacks yet.";
+  }
+  const ext = (href, text, cls = "") => h("a", { href, target: "_blank", rel: "noopener", class: cls }, text);
+
+  function openDetail(...kids) {
+    const d = $("detail");
+    d.replaceChildren(
+      h("button", { type: "button", class: "ghost close-x", "aria-label": "Close", onclick: () => d.close() }, "Close"),
+      ...kids);
+    if (!d.open) d.showModal();
+    d.scrollTop = 0;
+  }
+
+  function showDetail(i) {
+    const kw = matchText(itemText(i));
+    const facts = [
+      ["CVE", ext(linkFor(i), i.id, "id")],
+      ["Affects", vendorProduct(i) || "not stated yet"],
+      ["Impact", impact(i) || "see description"],
+      ["Exploited", exploitLine(i)],
+      ["Severity", i.cvss != null ? `CVSS ${i.cvss.toFixed(1)}${i.vector ? ` · ${i.vector.replace(/^CVSS:[\d.]+\//, "")}` : ""}` : "not scored yet"],
+      ["EPSS", i.epss != null ? `${i.epss < 0.01 ? "<1" : Math.round(i.epss * 100)}% chance of exploitation in the next 30 days` : "not scored yet"],
+      ["Published", fmtDate(i.published)],
+      ["Your stack", kw ? `matches ${kw}` : "no match (outside your stack)"],
+    ];
+    openDetail(
+      h("div", { class: `detail-head ${i.tier}` },
+        ring(i.score, "lg"),
+        h("div", {},
+          h("div", { class: "tier-label" }, i.tier === "P1" ? "PATCH NOW" : i.tier === "P2" ? "THIS WEEK" : "NEXT CYCLE"),
+          h("h2", {}, headline(i)))),
+      h("div", { class: "tags" }, tags(i)),
+      i.summary ? h("p", { class: "detail-summary" }, i.summary) : null,
+      h("dl", { class: "facts" }, ...facts.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+      timeline(i),
+      h("div", { class: "detail-actions" },
+        i.fix ? ext(i.fix, "Patch / advisory ↗", "primary btn") : null,
+        ext(linkFor(i), "CVE details ↗", "ghost btn")),
+      i.news.length ? h("h3", { class: "section-h" }, `In the news (${i.news.length})`) : null,
+      i.news.length ? h("ul", { class: "rows sig" }, ...i.news.map((n) => h("li", {},
+        ext(n.url, n.title), h("span", { class: "v" }, `${n.source} · ${ago(n.date)}`)))) : null,
+    );
+  }
+
+  // When it was disclosed, first reported exploited, confirmed by CISA, due, and first seen here.
+  // "First attack report" is the earliest headline in the last 7 days saying it's exploited;
+  // the true first exploitation date is rarely public.
+  const fmtWhen = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? fmtDate(iso)
+    : `${fmtDate(iso)}, ${new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`);
+  function timeline(i) {
+    const ev = [];
+    if (i.published) ev.push([i.published, "Disclosed", "CVE published"]);
+    if (i.first_attack) ev.push([i.first_attack.date, "First attack report", ext(i.first_attack.url, i.first_attack.source)]);
+    if (i.kev?.added) ev.push([i.kev.added, "CISA confirms exploitation", "added to its known-exploited list"]);
+    if (i.first_seen) ev.push([i.first_seen, "On this radar", "first seen by this page"]);
+    if (i.kev?.due) ev.push([i.kev.due, "Patch deadline", "CISA due date for US agencies"]);
+    if (!ev.length) return null;
+    const key = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d}T12:00` : d); // date-only: midday, local
+    ev.sort((a, b) => new Date(key(a[0])) - new Date(key(b[0])));
+    const future = (d) => new Date(key(d)) > Date.now();
+    return h("div", {},
+      h("h3", { class: "section-h" }, "Timeline"),
+      h("ol", { class: "timeline" }, ...ev.map(([d, what, note]) => h("li", { class: future(d) ? "future" : "" },
+        h("span", { class: "when" }, fmtWhen(d)),
+        h("span", { class: "what" }, what),
+        h("span", { class: "note" }, note,
+          !/^\d{4}-\d{2}-\d{2}$/.test(d) && !future(d) ? ` · ${ago(d)}` : "",
+          /^\d{4}-\d{2}-\d{2}$/.test(d) && future(d) ? ` · in ${Math.ceil((new Date(key(d)) - Date.now()) / 864e5)}d` : "")))));
+  }
+
+  function showSignal(sg) {
+    const kw = matchText(`${sg.title} ${sg.text || ""}`);
+    openDetail(
+      h("div", { class: "detail-head SIG" },
+        h("div", {},
+          h("div", { class: "tier-label" }, "EARLY SIGNAL · NO CVE YET"),
+          h("h2", {}, sg.title))),
+      sg.text ? h("p", { class: "detail-summary" }, sg.text) : null,
+      h("dl", { class: "facts" },
+        h("dt", {}, "Source"), h("dd", {}, [sg.source, ago(sg.date)].filter(Boolean).join(" · ")),
+        h("dt", {}, "Your stack"), h("dd", {}, kw ? `matches ${kw}` : "no match")),
+      h("div", { class: "detail-actions" }, ext(sg.url, "Read the article ↗", "primary btn")),
+    );
   }
 
   function toast(f) {

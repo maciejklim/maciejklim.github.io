@@ -333,3 +333,28 @@ dialog .actions .ghost:first-child { margin-right: auto; }
   #sky { display: none; }
   .toast, .toast.P1, .card.flash, .lines li.flash { animation: none; }
 }
+
+/* --- detail panel (opened from alerts) ----------------------------------- */
+.detail { width: min(720px, 94vw); position: relative; }
+.detail .close-x { position: absolute; top: 0.9rem; right: 0.9rem; }
+.detail-head { display: flex; gap: 1rem; align-items: center; padding-right: 5rem; margin-bottom: 0.7rem; }
+.detail-head.P1 { --tier: var(--p1); } .detail-head.P2 { --tier: var(--p2); } .detail-head.P3 { --tier: var(--p3); }
+.detail-head.SIG { --tier: var(--p2); }
+.detail-head h2 { margin: 0.15rem 0 0; font-size: 1.3rem; line-height: 1.25; overflow-wrap: break-word; }
+.detail-summary { color: var(--ink-2); font-size: 0.92rem; line-height: 1.5; margin: 0.8rem 0; }
+.facts { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.35rem 1rem; margin: 0.8rem 0 1rem; font-size: 0.88rem; }
+.facts dt { color: var(--ink-3); }
+.facts dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.facts .id { font-family: var(--mono); color: var(--accent); text-decoration: none; }
+.detail-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
+.btn { display: inline-block; text-decoration: none; border-radius: 8px; padding: 0.45rem 1.1rem; font-weight: 600; font-size: 0.9rem; }
+a.ghost.btn { border: 1px solid var(--line); color: var(--ink); }
+.timeline { list-style: none; margin: 0.2rem 0 1rem; padding: 0 0 0 0.9rem; border-left: 2px solid var(--line); font-size: 0.86rem; }
+.timeline li { position: relative; display: grid; grid-template-columns: 10.5rem 12rem minmax(0, 1fr); gap: 0.8rem; padding: 0.22rem 0; }
+.timeline li::before { content: ""; position: absolute; left: calc(-0.9rem - 5px); top: 0.55rem; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.timeline li.future::before { background: transparent; border: 2px solid #f2c14e; width: 4px; height: 4px; }
+.timeline .when { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.timeline .what { color: var(--ink); font-weight: 600; }
+.timeline .note { color: var(--ink-3); }
+.timeline .note a { color: var(--accent); text-decoration: none; }
+@media (max-width: 700px) { .timeline li { grid-template-columns: 1fr; gap: 0; } }

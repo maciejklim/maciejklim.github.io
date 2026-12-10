@@ -9,7 +9,7 @@
         content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://services.nvd.nist.gov https://cveawg.mitre.org https://api.first.org https://cvefeed.io https://hn.algolia.com https://api.rss2json.com; base-uri 'none'; form-action 'none'">
   <title>Threat Radar</title>
   <link rel="icon" href="/favicon-32x32.png">
-  <link rel="stylesheet" href="radar.css?v=39">
+  <link rel="stylesheet" href="radar.css?v=44">
 </head>
 <body>
   <canvas id="sky" aria-hidden="true"></canvas>
@@ -52,8 +52,8 @@
     <span class="foot-left">
       <span id="status">loading feed from sources…</span>
       <span class="legend">
-        <span><b>Score</b> our patch urgency, 0–100</span>
-        <span><b>CVSS</b> the CVE's severity score, 0–10 (9+ is critical)</span>
+        <span><b>Score</b> patch urgency, 0–100</span>
+        <span><b>CVSS</b> CVE's severity score, 0–10 (9+ is critical)</span>
         <span><b>EPSS</b> predicted chance attackers exploit it in the next 30 days</span>
         <span><b>Exploited</b> CISA confirms attackers are using it</span>
         <span><b>Outlets</b> news sites covering it</span>
@@ -90,6 +90,8 @@
     <section id="m-out-wrap"><h3 class="section-h" id="m-out-h">Outside your stack</h3><ul id="m-out" class="rows"></ul></section>
   </dialog>
 
+  <dialog id="detail" class="panel detail" aria-label="Details"></dialog>
+
   <dialog id="settings">
     <div>
       <h2>Your stack</h2>
@@ -102,7 +104,7 @@
     </div>
   </dialog>
 
-  <script src="feed.js?v=39"></script>
-  <script src="radar.js?v=39"></script>
+  <script src="feed.js?v=44"></script>
+  <script src="radar.js?v=44"></script>
 </body>
 </html>

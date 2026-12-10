@@ -293,6 +293,18 @@ window.RadarFeed = (() => {
 
   const shortTitle = (n) => n && n.trim().replace(/\s+Vulnerabilit(y|ies)$/, "");
 
+  // No CISA name and no vendor title: name it the way CISA does, "Vendor Product Flaw",
+  // from the description's opening ("Deserialization of untrusted data in Ivanti ...").
+  const isReal = (x) => x && !/^n\/?a$/i.test(x.trim());
+  function synthTitle(r) {
+    if (!isReal(r.vendor) || !isReal(r.product)) return null;
+    const vp = r.product.toLowerCase().startsWith(r.vendor.toLowerCase()) ? r.product : `${r.vendor} ${r.product}`;
+    const m = (r.summary || "").match(/^(?:an?\s+)?(.{4,90}?)\s+(?:vulnerability\s+)?(?:in|exists in|affecting|within)\s/i);
+    const flaw = m && m[1].replace(/\s*vulnerability$/i, "").trim();
+    if (!flaw || /^(vulnerability|issue|flaw|bug)$/i.test(flaw)) return null;
+    return `${vp} ${flaw[0].toUpperCase()}${flaw.slice(1)}`;
+  }
+
   // --- stack sweep ------------------------------------------------------------
   // NVD's severity filter skips CVEs it hasn't analyzed yet, even when the vendor
   // scored them 10.0 (TeamViewer, Dec 2026). So search NVD for each stack keyword,
@@ -357,6 +369,90 @@ window.RadarFeed = (() => {
     return ids.some((id) => !before.has(id));
   }
 
+  // --- headlines with no CVE -> CVEs -----------------------------------------
+  // "Ivanti warns of max-severity ITSM remote code execution flaw" names no CVE,
+  // but it is about Ivanti IT Service Management's CVSS 10 bug. Link such an
+  // article when the headline names the vendor, the headline or summary names the
+  // product (a distinctive word, or its acronym: IT Service Management -> ITSM),
+  // and the CVE came out within three weeks before the story. Too many candidates
+  // (a Patch Tuesday story about "Exchange") means it's ambiguous: no link.
+  const GENERIC = new Set(("server service services management manager software suite platform enterprise " +
+    "edition client clients cloud system systems app apps application web portal console core for the and " +
+    "with pro plus standard network networks security secure connect agent gateway firmware device devices " +
+    "operating windows linux version series").split(" "));
+  const LINK_MAX = 3;
+  // Flaw types a headline and a CVE description must agree on, when the headline names one.
+  const FLAWS = [
+    ["auth", /auth(entication)?[ -]bypass|bypass(es|ing)? (the )?auth|missing authentication|improper authentication|authentication (bypass|flaw)/],
+    ["rce", /remote code execution|\brce\b|code execution|command injection|execute arbitrary (code|commands)|code injection/],
+    ["sqli", /sql injection|\bsqli\b/],
+    ["traversal", /path traversal|directory traversal/],
+    ["xss", /cross[- ]site scripting|\bxss\b/],
+    ["ssrf", /server[- ]side request forgery|\bssrf\b/],
+    ["eop", /privilege escalation|elevation of privilege|escalate privileges/],
+    ["deser", /deserializ/],
+  ];
+  const flawsOf = (text) => {
+    const out = new Set(FLAWS.filter(([, re]) => re.test(text)).map(([k]) => k));
+    if (out.has("deser")) out.add("rce"); // deserialization bugs are how most of these RCEs happen
+    return out;
+  };
+  const CVSS_IN_TITLE = /cvss(?:v?[234](?:\.\d)?)?\s*(?:score\s*)?(?:of\s*)?[:(]?\s*(\d{1,2}(?:\.\d)?)/i;
+
+  function productKeys(r) {
+    const vendor = (r.vendor || "").toLowerCase();
+    const keys = new Set();
+    for (const p of [r.product, ...(r.products || [])]) {
+      if (!p || /^n\/?a$/i.test(p)) continue;
+      for (const m of p.matchAll(/\(([A-Za-z][A-Za-z0-9]{1,9})\)/g)) keys.add(m[1].toLowerCase()); // "(DSM)"
+      const plain = p.replace(/\(.*?\)/g, " ");
+      const words = plain.split(/[^A-Za-z0-9+]+/).filter((w) => /^[A-Za-z]/.test(w) && w.toLowerCase() !== vendor);
+      for (const w of words) {
+        const lw = w.toLowerCase();
+        if (lw.length >= 4 && !GENERIC.has(lw)) keys.add(lw);
+      }
+      if (words.length >= 2) {
+        const acr = words.map((w) => (/^[A-Z]{2,}$/.test(w) ? w : w[0].toUpperCase())).join("");
+        if (acr.length >= 3) keys.add(acr.toLowerCase());
+      }
+    }
+    return keys;
+  }
+
+  const hasWord = (text, w) => new RegExp(`(^|[^a-z0-9])${w.replace(/[.+]/g, "\\$&")}($|[^a-z0-9])`).test(text);
+
+  // Returns the URLs of articles it linked; adds them to mentions[id].
+  function linkOrphans(orphans, records, mentions) {
+    const linked = new Set();
+    const cands = Object.entries(records).map(([id, r]) => {
+      const vendor = (r.vendor || "").toLowerCase().split(/[\s,]+/)[0];
+      return { id, r, vendor, keys: productKeys(r), pub: Date.parse(r.published || "") };
+    }).filter((c) => c.vendor.length >= 2 && c.vendor !== "n/a" && c.keys.size && c.pub); // 2: "F5"
+    for (const n of orphans) {
+      const title = n.title.toLowerCase();
+      const text = `${title} ${(n.desc || "").toLowerCase()}`;
+      const t = +n.date;
+      let hits = cands.filter((c) => hasWord(title, c.vendor) &&
+        [...c.keys].some((k) => hasWord(text, k)) &&
+        c.pub >= t - 21 * DAY && c.pub <= t + 3 * DAY);
+      // A score in the headline ("CVSS 9.6") must match the CVE's score.
+      const said = n.title.match(CVSS_IN_TITLE);
+      if (said) hits = hits.filter((c) => c.r.cvss != null && Math.abs(c.r.cvss - parseFloat(said[1])) < 0.05);
+      // A flaw type in the headline ("auth bypass") must appear in the CVE's own text.
+      const flaws = flawsOf(title);
+      if (flaws.size) {
+        hits = hits.filter((c) => {
+          const own = flawsOf(`${c.r.title || ""} ${c.r.summary || ""}`.toLowerCase());
+          return [...flaws].some((f) => own.has(f));
+        });
+      }
+      if (!hits.length || hits.length > LINK_MAX) continue; // none, or ambiguous: don't guess
+      for (const c of hits) (mentions[c.id] ||= []).push(n);
+      linked.add(n.url);
+    }
+    return linked;
+  }
+
   // --- build ------------------------------------------------------------------
   // light = reuse KEV/NVD/news fetched in the last 15 min (used after a sweep hit).
   async function build(prev, { light = false } = {}) {
@@ -392,6 +488,7 @@ window.RadarFeed = (() => {
 
     const mentions = {};
     const signals = [];
+    const orphans = []; // articles that name no CVE at all
     for (const n of news) {
       // A CVE named in the headline is the subject. CVEs only in the body count
       // when there are one or two: long write-ups list related bugs in passing.
@@ -400,6 +497,7 @@ window.RadarFeed = (() => {
       const ids = inTitle.size ? inTitle : inBody.size <= 2 ? inBody : new Set();
       const anyCve = inTitle.size || inBody.size;
       for (const id of ids) (mentions[id] ||= []).push(n);
+      if (!anyCve) orphans.push(n);
       if (!anyCve && URGENT_RE.test(n.title) && !ROUNDUP_RE.test(n.title) && n.date >= Date.now() - SIGNAL_DAYS * DAY) {
         signals.push({ title: n.title, url: n.url, source: n.source, date: n.date.toISOString(), text: n.desc.slice(0, 300) });
       }
@@ -408,6 +506,8 @@ window.RadarFeed = (() => {
     const inNvd = new Set([...Object.keys(kev), ...critical, ...sweepIds()]); // found through NVD itself
     const ids = [...new Set([...inNvd, ...Object.keys(mentions)])].sort();
     const [records, epss] = await Promise.all([fetchRecords(ids), fetchEpss(ids)]);
+    const linked = linkOrphans(orphans, records, mentions);
+    const unlinkedSignals = signals.filter((sg) => !linked.has(sg.url));
     const firstSeen = Object.fromEntries((prev?.items || []).map((i) => [i.id, i.first_seen]));
     const now = new Date().toISOString();
 
@@ -420,7 +520,7 @@ window.RadarFeed = (() => {
       const item = {
         id,
         nickname: nickname(arts.map((a) => a.title)),
-        title: shortTitle(k?.name) || r.title || arts[0]?.title || id,
+        title: shortTitle(k?.name) || r.title || synthTitle(r) || arts[0]?.title || id,
         vendor: r.vendor || "", product: r.product || "", products: r.products || [],
         summary: r.summary || "",
         cvss: r.cvss ?? null,
@@ -430,6 +530,11 @@ window.RadarFeed = (() => {
         ssvc: r.ssvc || null,
         kev: k ? { added: k.added, due: k.due, action: k.action } : null,
         news: [...bySource.values()].slice(0, 6).map((a) => ({ title: a.title, url: a.url, source: a.source, date: a.date.toISOString() })),
+        // Earliest headline in the 7-day archive saying attackers are using it.
+        first_attack: (() => {
+          const a = arts.filter((x) => EXPLOITED_RE.test(x.title)).at(-1);
+          return a ? { date: a.date.toISOString(), source: a.source, url: a.url } : null;
+        })(),
         published: r.published,
         nvd: inNvd.has(id),
         first_seen: firstSeen[id] || now,
@@ -440,8 +545,8 @@ window.RadarFeed = (() => {
       return item;
     }).sort((a, b) => b.score - a.score);
 
-    signals.sort((a, b) => (a.date < b.date ? 1 : -1));
-    return { generated: now, errors, items, signals: signals.slice(0, 40) };
+    unlinkedSignals.sort((a, b) => (a.date < b.date ? 1 : -1));
+    return { generated: now, errors, items, signals: unlinkedSignals.slice(0, 40) };
   }
 
   return { build, sweep };
