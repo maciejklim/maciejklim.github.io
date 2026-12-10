@@ -362,5 +362,17 @@ a.ghost.btn { border: 1px solid var(--line); color: var(--ink); }
 .lines li:hover, .rows li.has-detail:hover { background: rgba(242, 193, 78, 0.06); }
 .link-btn { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: #f2c14e; cursor: pointer; }
 .link-btn:hover { text-decoration: underline; }
-.facts .tip { text-decoration: underline dotted rgba(242, 193, 78, 0.55); text-underline-offset: 0.2em; }
-.facts .tip:hover { color: #f2c14e; }
+.facts .sev { text-decoration: underline dotted rgba(242, 193, 78, 0.55); text-underline-offset: 0.2em; }
+.facts .sev:hover { color: #f2c14e; }
+.hovercard {
+  position: fixed; z-index: 10; pointer-events: none;
+  background: #0b1120; border: 1px solid rgba(242, 193, 78, 0.45); border-radius: 10px;
+  box-shadow: 0 14px 40px -10px rgba(0, 0, 0, 0.85);
+  padding: 0.7rem 0.9rem; font-size: 0.8rem; color: var(--ink-2);
+}
+.hc-head { color: var(--ink); font-weight: 700; font-size: 0.88rem; }
+.hc-sub { color: var(--ink-3); margin: 0.1rem 0 0.5rem; }
+.hc-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2rem 0.8rem; margin: 0; }
+.hc-grid dt { color: var(--ink-3); }
+.hc-grid dd { margin: 0; }
+.hc-grid b { color: var(--ink); font-weight: 600; }

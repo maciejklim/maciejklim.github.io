@@ -550,19 +550,36 @@
     RL: ["Remediation Level", { X: "Not defined", O: "Official fix: the vendor has released a patch", T: "Temporary fix: an interim hotfix exists", W: "Workaround: an unofficial mitigation exists", U: "Unavailable: no fix yet" }],
     RC: ["Report Confidence", { X: "Not defined", U: "Unknown: reports conflict", R: "Reasonable: details are credible but not fully confirmed", C: "Confirmed: the vendor acknowledges the bug" }],
   };
+  // One hover card for the whole Severity row, NVD style: score, rating, then every
+  // vector part with its full name and a plain-language meaning.
+  const rating = (x) => (x >= 9 ? "Critical" : x >= 7 ? "High" : x >= 4 ? "Medium" : x > 0 ? "Low" : "None");
   function severity(i) {
     if (i.cvss == null) return "not scored yet";
-    const out = [h("span", { class: "tip", title: `CVSS ${i.vector?.match(/^CVSS:([\d.]+)/)?.[1] || ""} score from the CVE's publisher, usually the vendor. 9.0+ is critical.` }, `CVSS ${i.cvss.toFixed(1)}`)];
-    if (!i.vector) return out;
-    out.push(" · ");
-    i.vector.replace(/^CVSS:[\d.]+\//, "").split("/").forEach((part, k) => {
-      const [m, v] = part.split(":");
-      const def = CVSS_PARTS[m];
-      const tip = def ? `${def[0]}: ${def[1][v] || v}` : part;
-      if (k) out.push("/");
-      out.push(h("span", { class: "tip", title: tip }, part));
-    });
-    return out;
+    const ver = i.vector?.match(/^CVSS:([\d.]+)/)?.[1];
+    const parts = i.vector ? i.vector.replace(/^CVSS:[\d.]+\//, "").split("/") : [];
+    const card = h("div", { class: "hovercard", role: "tooltip" },
+      h("div", { class: "hc-head" }, `CVSS ${ver || ""} · ${i.cvss.toFixed(1)} ${rating(i.cvss)}`),
+      h("div", { class: "hc-sub" }, "Scored by the CVE's publisher, usually the vendor."),
+      parts.length ? h("dl", { class: "hc-grid" }, ...parts.flatMap((part) => {
+        const [m, v] = part.split(":");
+        const def = CVSS_PARTS[m];
+        const [val, ...why] = (def?.[1][v] || v).split(": ");
+        return [h("dt", {}, def ? `${def[0]} (${m})` : m), h("dd", {}, h("b", {}, val), why.length ? ` · ${why.join(": ")}` : "")];
+      })) : null);
+    const row = h("span", { class: "sev" }, `CVSS ${i.cvss.toFixed(1)}`, parts.length ? ` · ${parts.join("/")}` : "");
+    const show = () => {
+      const d = $("detail");
+      d.append(card);
+      const r = row.getBoundingClientRect();
+      const w = Math.min(460, innerWidth - 24);
+      card.style.width = `${w}px`;
+      card.style.left = `${Math.max(12, Math.min(r.left, innerWidth - w - 12))}px`;
+      const below = r.bottom + 8, hgt = card.offsetHeight;
+      card.style.top = `${below + hgt < innerHeight - 8 ? below : Math.max(8, r.top - hgt - 8)}px`;
+    };
+    row.addEventListener("mouseenter", show);
+    row.addEventListener("mouseleave", () => card.remove());
+    return row;
   }
 
   // Long descriptions show their first ~300 characters and a Read more button.
