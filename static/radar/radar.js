@@ -85,7 +85,12 @@
     const now = new Date();
     $("hm").textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     $("sec").textContent = pad(now.getSeconds());
-    $("date").textContent = now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+    const day = now.toLocaleDateString([], { weekday: "long" });
+    const rest = now.toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" });
+    if ($("date").dataset.v !== day + rest) {
+      $("date").dataset.v = day + rest;
+      $("date").replaceChildren(h("span", { class: "weekday" }, day), ` ${rest}`);
+    }
     $("utc").textContent = `UTC ${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())}`;
     if (now.getSeconds() === 0) { drawMoon(now); renderStatus(); }
   }
