@@ -805,7 +805,7 @@
       ["Exploited", exploitLine(i)],
       ["Severity", severity(i)],
       ["EPSS", i.epss != null ? `${i.epss < 0.01 ? "<1" : Math.round(i.epss * 100)}% chance of exploitation in the next 30 days` : "not scored yet"],
-      ["Published", fmtDate(i.published)],
+      ["Published", i.published ? `${fmtDate(i.published)} · ${ago(i.published)}` : fmtDate(i.published)],
     ];
     openDetail({ title: `${i.title} (${i.id})`, text: `${i.title} (${i.id})`, url: shareUrl(i.id) },
       h("div", { class: `detail-head ${i.tier}` },
@@ -836,7 +836,6 @@
     if (i.published) ev.push([i.published, "Disclosed", "CVE published"]);
     if (i.first_attack) ev.push([i.first_attack.date, "First attack report", ext(i.first_attack.url, i.first_attack.source)]);
     if (i.kev?.added) ev.push([i.kev.added, "CISA confirms exploitation", "added to its known-exploited list"]);
-    if (i.first_seen) ev.push([i.first_seen, "On this radar", "first seen by this page"]);
     if (i.kev?.due) ev.push([i.kev.due, "Patch deadline", "CISA due date for US agencies"]);
     if (!ev.length) return null;
     const key = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d}T12:00` : d); // date-only: midday, local
