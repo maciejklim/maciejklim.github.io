@@ -296,25 +296,64 @@ window.RadarFeed = (() => {
   // --- stack sweep ------------------------------------------------------------
   // NVD's severity filter skips CVEs it hasn't analyzed yet, even when the vendor
   // scored them 10.0 (TeamViewer, Dec 2026). So search NVD for each stack keyword,
-  // one at a time to respect its rate limit, and keep anything scored 9+.
+  // one request per tick to respect its rate limit, and keep anything scored 9+.
+  //
+  // Keyword search only reads descriptions, and some vendors leave their own name
+  // out (Synology's CMS CVEs say "package in DSM"). So when a keyword search finds
+  // CVEs published by the vendor's own security team (security@synology.com),
+  // remember that publisher and also sweep everything it published.
   const metricScores = (cve) => Object.values(cve.metrics || {}).flat()
     .map((m) => m.cvssData?.baseScore).filter((x) => typeof x === "number");
-  const sweepIds = () => [...new Set(Object.values(store.get("radar.sweep", {})).flatMap((v) => v.ids))];
+  const sweepIds = () => [...new Set([
+    ...Object.values(store.get("radar.sweep", {})),
+    ...Object.values(store.get("radar.sweepSrc", {})),
+  ].flatMap((v) => v.ids || []))];
+
+  const compact = (x) => (x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  // A publisher belongs to a keyword when the keyword is in its email domain:
+  // "synology" -> security@synology.com, "n-able" -> psirt@n-able.com.
+  // Catch-all publishers (MITRE, GitHub, VulDB) never match a vendor keyword.
+  function ownsSource(keyword, source) {
+    const domain = compact((source || "").split("@")[1]);
+    if (!domain) return false;
+    const words = [compact(keyword), ...keyword.split(/\s+/).map(compact)].filter((w) => w.length >= 4);
+    return words.some((w) => domain.includes(w));
+  }
 
   // Returns true when it found a CVE the page hasn't seen yet.
   async function sweep(stack) {
-    const cache = store.get("radar.sweep", {});
-    for (const k of Object.keys(cache)) if (!stack.includes(k)) delete cache[k];
+    const kw = store.get("radar.sweep", {});
+    const src = store.get("radar.sweepSrc", {});
+    for (const k of Object.keys(kw)) if (!stack.includes(k)) delete kw[k];
+    for (const [s, e] of Object.entries(src)) {
+      e.from = (e.from || []).filter((k) => stack.includes(k));
+      if (!e.from.length) delete src[s];
+    }
     const now = Date.now();
-    const next = stack.filter((k) => k.length >= 3 && !(cache[k] && now - cache[k].at < SWEEP_TTL))
-      .sort((a, b) => (cache[a]?.at || 0) - (cache[b]?.at || 0))[0];
-    if (!next) { store.set("radar.sweep", cache); return false; }
+    const stale = (e) => !(e && now - e.at < SWEEP_TTL);
+    const job = [
+      ...stack.filter((k) => k.length >= 3 && stale(kw[k])).map((k) => ({ kind: "kw", key: k, at: kw[k]?.at || 0 })),
+      ...Object.keys(src).filter((s) => stale(src[s])).map((s) => ({ kind: "src", key: s, at: src[s].at || 0 })),
+    ].sort((a, b) => a.at - b.at)[0];
+    const save = () => { store.set("radar.sweep", kw); store.set("radar.sweepSrc", src); };
+    if (!job) { save(); return false; }
+
     const before = new Set(sweepIds());
-    const start = new Date(now - SWEEP_DAYS * DAY);
-    const cves = await nvd(`keywordSearch=${encodeURIComponent(next)}&pubStartDate=${start.toISOString()}&pubEndDate=${new Date(now).toISOString()}&resultsPerPage=500`);
+    const range = `pubStartDate=${new Date(now - SWEEP_DAYS * DAY).toISOString()}&pubEndDate=${new Date(now).toISOString()}&resultsPerPage=500`;
+    const query = job.kind === "kw" ? `keywordSearch=${encodeURIComponent(job.key)}` : `sourceIdentifier=${encodeURIComponent(job.key)}`;
+    const cves = await nvd(`${query}&${range}`);
     const ids = cves.filter((c) => Math.max(0, ...metricScores(c)) >= 9 || c.cisaExploitAdd).map((c) => c.id.toUpperCase());
-    cache[next] = { at: now, ids };
-    store.set("radar.sweep", cache);
+    if (job.kind === "kw") {
+      kw[job.key] = { at: now, ids };
+      for (const c of cves) {
+        if (!ownsSource(job.key, c.sourceIdentifier)) continue;
+        const e = src[c.sourceIdentifier] || (src[c.sourceIdentifier] = { at: 0, ids: [], from: [] }); // at 0: swept next tick
+        if (!e.from.includes(job.key)) e.from.push(job.key);
+      }
+    } else {
+      src[job.key] = { ...src[job.key], at: now, ids };
+    }
+    save();
     return ids.some((id) => !before.has(id));
   }
 
