@@ -533,7 +533,7 @@
   if (notifySupported && Notification.permission === "default" && load(KEY_NOTIFY, true)) {
     const close = () => { el.classList.add("out"); setTimeout(() => el.remove(), 250); };
     const el = h("div", { class: "toast ASK", role: "dialog", "aria-label": "Turn on desktop alerts" },
-      h("span", {}, "Desktop alerts for patch-now bugs"),
+      h("span", {}, "Show alerts for new CVEs"),
       h("button", { type: "button", class: "primary", onclick: async () => { close(); await askNotify(); } }, "Turn on"),
       h("button", { type: "button", class: "x", "aria-label": "Not now", title: "Not now", onclick: close }, "×"),
     );
