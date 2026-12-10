@@ -67,6 +67,7 @@ A curated collection of frequently used tools.
 
 | Tool                                          | Description                                          |
 | --------------------------------------------- | ---------------------------------------------------- |
+| [Threat.Zone](https://app.threat.zone/)       | Hybrid sandbox with static and dynamic analysis.     |
 | [ANY.RUN](https://app.any.run/)               | Interactive malware sandbox and behavioral analysis. |
 | [VirusTotal](https://www.virustotal.com/)     | File, URL, domain, and IP reputation scanning.       |
 | [IOC Parser](https://iocparser.com/)          | Extract indicators from threat reports and text.     |
@@ -97,6 +98,7 @@ A curated collection of frequently used tools.
 | Tool                                            | Description                                       |
 | ----------------------------------------------- | ------------------------------------------------- |
 | [Vulners](https://vulners.com/search)           | CVE, exploit, and vulnerability intelligence.     |
+| [TLDR CVE](https://tldrcve.com/)                | Short, plain-language summaries of new CVEs.      |
 | [Ransomware.Live](https://www.ransomware.live/) | Current ransomware incidents and victim tracking. |
 
 
