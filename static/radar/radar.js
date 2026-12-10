@@ -139,7 +139,11 @@
     if (min < 2880) return `${Math.round(min / 60)}h ago`;
     return `${Math.round(min / 1440)}d ago`;
   };
-  const cveLink = (id) => `https://www.cve.org/CVERecord?id=${id}`;
+  // NIST NVD page when NVD has the CVE (found via NVD, or published 24h+ ago, since NVD
+  // imports new CVEs within hours); otherwise the CVE.org record.
+  const linkFor = (i) => (i.nvd || Date.now() - new Date(i.published || 0) > 864e5
+    ? `https://nvd.nist.gov/vuln/detail/${i.id}`
+    : `https://www.cve.org/CVERecord?id=${i.id}`);
 
   // Tags: the few facts that decide urgency. Order matters: most decisive first.
   function tags(i, max = 6) {
@@ -232,7 +236,7 @@
           patched.has(i.id) ? "Undo" : "Patched ✓"),
       ),
       h("div", { class: "sub" }, subtext(i),
-        h("a", { class: "id", href: cveLink(i.id), target: "_blank", rel: "noopener" }, i.id)),
+        h("a", { class: "id", href: linkFor(i), target: "_blank", rel: "noopener" }, i.id)),
       h("div", { class: "tags" }, tags(i)),
     );
   }
@@ -244,7 +248,7 @@
         h("div", { class: "lt" }, headline(i)),
         h("div", { class: "lm" },
           impact(i) ? h("span", {}, impact(i)) : null,
-          h("a", { class: "nowrap id", href: cveLink(i.id), target: "_blank", rel: "noopener" }, i.id),
+          h("a", { class: "nowrap id", href: linkFor(i), target: "_blank", rel: "noopener" }, i.id),
           tags(i, 2))),
     );
   }
@@ -252,7 +256,7 @@
   function row(i) {
     return h("li", {},
       h("span", { class: `s ${i.tier}` }, i.score),
-      h("a", { class: "id", href: cveLink(i.id), target: "_blank", rel: "noopener" }, i.id),
+      h("a", { class: "id", href: linkFor(i), target: "_blank", rel: "noopener" }, i.id),
       h("span", { class: "t" }, i.nickname ? `${i.nickname} · ${stripVendor(i)}` : stripVendor(i)),
       h("span", { class: "v" }, i.exploitation === "confirmed" ? "Exploited" : i.cvss != null ? `CVSS ${i.cvss}` : ""),
     );

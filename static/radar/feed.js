@@ -344,7 +344,8 @@ window.RadarFeed = (() => {
       }
     }
 
-    const ids = [...new Set([...Object.keys(kev), ...critical, ...Object.keys(mentions), ...sweepIds()])].sort();
+    const inNvd = new Set([...Object.keys(kev), ...critical, ...sweepIds()]); // found through NVD itself
+    const ids = [...new Set([...inNvd, ...Object.keys(mentions)])].sort();
     const [records, epss] = await Promise.all([fetchRecords(ids), fetchEpss(ids)]);
     const firstSeen = Object.fromEntries((prev?.items || []).map((i) => [i.id, i.first_seen]));
     const now = new Date().toISOString();
@@ -368,6 +369,7 @@ window.RadarFeed = (() => {
         kev: k ? { added: k.added, due: k.due, action: k.action } : null,
         news: [...bySource.values()].slice(0, 6).map((a) => ({ title: a.title, url: a.url, source: a.source, date: a.date.toISOString() })),
         published: r.published,
+        nvd: inNvd.has(id),
         first_seen: firstSeen[id] || now,
       };
       item.exploitation = exploitation(item);
