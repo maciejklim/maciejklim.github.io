@@ -528,20 +528,16 @@
     d.scrollTop = 0;
   }
 
-  // Long descriptions show their first ~300 characters with a Read more toggle.
+  // Long descriptions show their first ~300 characters and a Read more button.
   const SUMMARY_SHORT = 300;
   function summaryBlock(text) {
     if (!text) return null;
     if (text.length <= SUMMARY_SHORT + 40) return h("p", { class: "detail-summary" }, text);
     const short = text.slice(0, SUMMARY_SHORT).replace(/\s\S*$/, "") + "…";
     const body = h("span", {}, short);
-    const btn = h("button", { type: "button", class: "link-btn", "aria-expanded": "false" }, "Read more");
-    btn.addEventListener("click", () => {
-      const open = btn.getAttribute("aria-expanded") === "true";
-      body.textContent = open ? short : text;
-      btn.textContent = open ? "Read more" : "Show less";
-      btn.setAttribute("aria-expanded", String(!open));
-    });
+    // One way: once the full text is showing, the button goes away.
+    const btn = h("button", { type: "button", class: "link-btn" }, "Read more");
+    btn.addEventListener("click", () => { body.textContent = text; btn.remove(); });
     return h("p", { class: "detail-summary" }, body, " ", btn);
   }
 
