@@ -89,6 +89,11 @@
   pageRef ="resources"
   weight = 40
 
+[[main]]
+  name = "Radar"
+  url = "/radar/"
+  weight = 50
+
 #[[main]]
 #  name = "Projects"
 #  pageRef = "projects"

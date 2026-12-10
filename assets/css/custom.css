@@ -543,6 +543,13 @@ html.dark .home-btn--primary:hover {
   border-color: rgb(var(--color-primary-700));
 }
 
+/* Keep all three hero buttons on one row on phones */
+.home-btn { white-space: nowrap; }
+@media (max-width: 480px) {
+  .home-cta { gap: .5rem; }
+  .home-btn { padding: .5rem .8rem; font-size: .9rem; }
+}
+
 /* Tags are on the Insights table; keep the home cards to category, date and summary */
 .home-latest a[href*="/tags/"] {
   display: none;
