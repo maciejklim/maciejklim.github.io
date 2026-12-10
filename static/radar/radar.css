@@ -148,9 +148,6 @@ main {
 }
 .card .sub { color: var(--ink-2); font-size: 0.82rem; overflow-wrap: break-word; grid-column: 1; }
 .card .sub .id { font-family: var(--mono); font-size: 0.78rem; white-space: nowrap; color: var(--accent); text-decoration: none; margin-left: 0.5rem; }
-.card .sub .id:hover { text-decoration: underline; }
-.title-link { color: inherit; text-decoration: none; }
-.title-link:hover, .title-link:focus-visible { color: #f2c14e; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 .card .tags { grid-column: 1; }
 
 .card .side {
@@ -361,4 +358,5 @@ a.ghost.btn { border: 1px solid var(--line); color: var(--ink); }
 /* items open their details on click */
 .card, .lines li, .rows li.has-detail { transition: background-color 0.15s, border-color 0.15s; }
 .card:hover { border-color: rgba(242, 193, 78, 0.45); background: rgba(22, 30, 52, 0.78); }
+.card:hover h3, .lines li:hover .lt, .rows li.has-detail:hover .t { color: #f2c14e; }
 .lines li:hover, .rows li.has-detail:hover { background: rgba(242, 193, 78, 0.06); }

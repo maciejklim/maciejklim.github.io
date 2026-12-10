@@ -251,25 +251,15 @@
     return el;
   }
 
-  // Title links to the vendor's fix or advisory (from the CVE record's references),
-  // or to the CVE page when the record lists none yet.
-  function titleLink(i) {
-    let host = "";
-    try { host = i.fix ? new URL(i.fix).hostname.replace(/^www\./, "") : ""; } catch { /* bad URL */ }
-    const href = host ? i.fix : linkFor(i);
-    const tip = host ? `${i.title}\nPatch / advisory: ${host}` : `${i.title}\nNo vendor advisory listed yet: opens the CVE page`;
-    return h("a", { class: "title-link", href, target: "_blank", rel: "noopener", title: tip }, headline(i));
-  }
-
   function card(i) {
     return h("article", { class: `card ${i.tier}`, "data-id": i.id },
-      h("h3", {}, titleLink(i)),
+      h("h3", {}, headline(i)),
       h("div", { class: "side" },
         ring(i.score, "lg"),
         h("span", { class: "tier-label" }, i.tier === "P1" ? "PATCH NOW" : "THIS WEEK"),
       ),
       h("div", { class: "sub" }, subtext(i),
-        h("a", { class: "id", href: linkFor(i), target: "_blank", rel: "noopener" }, i.id)),
+        h("span", { class: "id" }, i.id)),
       h("div", { class: "tags" }, tags(i)),
     );
   }
@@ -278,10 +268,10 @@
     return h("li", { class: i.tier, "data-id": i.id },
       ring(i.score, "sm"),
       h("div", { class: "t" },
-        h("div", { class: "lt" }, titleLink(i)),
+        h("div", { class: "lt" }, headline(i)),
         h("div", { class: "lm" },
           impact(i) ? h("span", {}, impact(i)) : null,
-          h("a", { class: "nowrap id", href: linkFor(i), target: "_blank", rel: "noopener" }, i.id),
+          h("span", { class: "nowrap id" }, i.id),
           tags(i, 3))),
     );
   }
@@ -289,7 +279,7 @@
   function row(i) {
     return h("li", { "data-id": i.id, class: "has-detail" },
       h("span", { class: `s ${i.tier}` }, i.score),
-      h("a", { class: "id", href: linkFor(i), target: "_blank", rel: "noopener" }, i.id),
+      h("span", { class: "id" }, i.id),
       h("span", { class: "t" }, i.nickname ? `${i.nickname} · ${stripVendor(i)}` : stripVendor(i)),
       h("span", { class: "v" }, i.exploitation === "confirmed" ? "Exploited" : i.cvss != null ? `CVSS ${i.cvss}` : ""),
     );
