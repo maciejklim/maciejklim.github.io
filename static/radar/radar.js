@@ -937,7 +937,7 @@
       }));
       ctx.stroke();
 
-      if (Math.random() < 0.06 && packets.length < 14) spawn();
+      if (Math.random() < 0.025 && packets.length < 7) spawn();
       const speed = 0.085 * dpr * dt; // px per frame
       packets = packets.filter((pk) => {
         const a = nodes[pk.path[pk.leg]], b = nodes[pk.path[pk.leg + 1]];
