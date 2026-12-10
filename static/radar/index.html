@@ -9,7 +9,7 @@
         content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://services.nvd.nist.gov https://cveawg.mitre.org https://api.first.org https://cvefeed.io https://hn.algolia.com https://api.rss2json.com; base-uri 'none'; form-action 'none'">
   <title>Threat Radar</title>
   <link rel="icon" href="/favicon-32x32.png">
-  <link rel="stylesheet" href="radar.css?v=71">
+  <link rel="stylesheet" href="radar.css?v=72">
   <!-- open connections to the data sources while the page loads -->
   <link rel="preconnect" href="https://services.nvd.nist.gov">
   <link rel="preconnect" href="https://cveawg.mitre.org">
@@ -56,7 +56,6 @@
   <footer>
     <span class="foot-left">
       <span id="status">loading feed from sources…</span>
-      <span id="termlog" class="termlog" aria-hidden="true"></span>
       <span class="legend">
         <span><b>Score</b> patch urgency, 0–100</span>
         <span><b>CVSS</b> CVE's severity score, 0–10 (9+ is critical)</span>
@@ -74,7 +73,6 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" /><path d="M20 4v5h-5" /></svg>
       </button>
       <button id="notify" type="button" class="ghost">Desktop alerts: off</button>
-      <button id="style-btn" type="button" class="ghost" title="Switch style">&gt;_ Terminal</button>
       <button id="open-settings" type="button" class="ghost">Stack</button>
     </span>
   </footer>
@@ -116,7 +114,7 @@
     </div>
   </dialog>
 
-  <script src="feed.js?v=71"></script>
-  <script src="radar.js?v=71"></script>
+  <script src="feed.js?v=72"></script>
+  <script src="radar.js?v=72"></script>
 </body>
 </html>
