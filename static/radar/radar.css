@@ -403,4 +403,19 @@ a.ghost.btn { border: 1px solid var(--line); color: var(--ink); }
   .card .side { flex-direction: column; gap: 0.25rem; align-self: start; }
   .card .tier-label { font-size: 0.58rem; letter-spacing: 0.1em; }
   .card .sub { display: none; } /* impact, product and CVE ID: tap the card for them */
+  /* panels: use the whole screen, scroll only up and down */
+  dialog { padding: 1rem 1rem 1.2rem; }
+  .panel { width: 100vw; max-width: 100vw; max-height: 100dvh; height: 100dvh; margin: 0; border-radius: 0; border: 0; overscroll-behavior: contain; overflow-x: hidden; }
+  .panel-head { flex-wrap: wrap; gap: 0.5rem; position: sticky; top: -1rem; z-index: 2; background: #0d1426; margin: -1rem -1rem 0.4rem; padding: 1rem 1rem 0.5rem; }
+  .panel-head h2 { font-size: 1.1rem; }
+  .search { order: 3; flex-basis: 100%; max-width: none; }
+  /* list rows: score, ID and status on top, the title full width below */
+  .rows li { grid-template-columns: 2rem auto minmax(0, 1fr); grid-template-areas: "s id v" "s t t"; gap: 0.1rem 0.6rem; font-size: 0.9rem; }
+  .rows li .s { grid-area: s; }
+  .rows li .id { grid-area: id; }
+  .rows li .v { grid-area: v; justify-self: end; }
+  .rows li .t { grid-area: t; }
+  .rows.sig li, .rows li.sig { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+  /* detail panel: room for Share and Close above the title */
+  .detail-head { padding-right: 0; padding-top: 2.2rem; }
 }
