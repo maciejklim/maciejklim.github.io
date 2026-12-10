@@ -60,10 +60,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .brand-mark .blip { fill: #ff3b4f; stroke: none; }
 @keyframes brand-sweep { to { transform: rotate(360deg); } }
 .brand-name {
-  font-family: var(--mono); font-size: 1.1rem; letter-spacing: 0.2em; text-transform: uppercase;
-  color: var(--ink-2); white-space: nowrap;
+  display: grid; line-height: 1.05;
+  font-family: var(--mono); text-transform: uppercase; white-space: nowrap;
 }
-.brand-name b { color: #f2c14e; font-weight: 700; }
+.brand-name b { color: #f2c14e; font-weight: 700; font-size: 1.05rem; letter-spacing: 0.24em; }
+.brand-name span { color: var(--ink-2); font-size: 1.05rem; letter-spacing: 0.24em; }
 
 .clock {
   font-size: clamp(2.4rem, min(5vw, 7vh), 4.2rem);

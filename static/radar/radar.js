@@ -59,7 +59,7 @@
   let patched = new Set(load(KEY_DONE, []));
   let showPatched = load(KEY_SHOW_DONE, false);
   let feed = null;
-  let baseTitle = "CVE Radar";
+  let baseTitle = "Threat Radar";
 
   // --- dom helper (all feed text goes through textContent) -----------------
   function h(tag, attrs, ...kids) {
@@ -343,7 +343,7 @@
     $("week-list").replaceChildren(...minor.map(line));
     fit();
 
-    baseTitle = view.now.length ? `(${view.now.length}) P1 · CVE Radar` : "CVE Radar";
+    baseTitle = view.now.length ? `(${view.now.length}) P1 · Threat Radar` : "Threat Radar";
     if (!titleTimer) document.title = baseTitle;
     renderStatus();
   }
@@ -493,7 +493,7 @@
     let on = false;
     titleTimer = setInterval(() => {
       on = !on;
-      document.title = on ? `⚠ ${hiddenNew.length} new · CVE Radar` : baseTitle;
+      document.title = on ? `⚠ ${hiddenNew.length} new · Threat Radar` : baseTitle;
     }, 1200);
   }
   document.addEventListener("visibilitychange", () => {
