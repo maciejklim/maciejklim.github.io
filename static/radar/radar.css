@@ -206,7 +206,8 @@ footer {
 #status, .sources { overflow-wrap: break-word; }
 .sources, .legend { font-size: 0.68rem; color: var(--ink-3); }
 .sources { opacity: 0.75; }
-.legend b { color: var(--ink-2); font-weight: 600; }
+.legend { display: flex; flex-direction: column; line-height: 1.45; }
+.legend b { color: var(--ink-2); font-weight: 600; display: inline-block; min-width: 4.6rem; }
 .tag[title] { cursor: help; }
 
 /* --- score rings --------------------------------------------------------- */
