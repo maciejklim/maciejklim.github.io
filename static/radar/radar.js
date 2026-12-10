@@ -539,7 +539,11 @@
     );
     $("toasts").append(el);
   }
-  $("refresh").addEventListener("click", () => refresh(true));
+  $("refresh").addEventListener("click", () => {
+    const btn = $("refresh");
+    btn.classList.add("spin");
+    Promise.resolve(refresh(true)).finally(() => btn.classList.remove("spin"));
+  });
 
   // --- settings -------------------------------------------------------------
   const dlg = $("settings");

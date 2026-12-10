@@ -231,6 +231,10 @@ footer {
 .ring.sm b { width: calc(100% - 5px); height: calc(100% - 5px); font-size: 0.62rem; }
 #status.stale { color: var(--p2); }
 .foot-btns { display: flex; gap: 0.4rem; flex: none; }
+.icon-btn { display: inline-grid; place-items: center; padding: 0.35rem 0.5rem; }
+.icon-btn svg { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn.spin svg { animation: icon-spin 0.9s linear infinite; }
+@keyframes icon-spin { to { transform: rotate(360deg); } }
 #notify.on { border-color: var(--ok); color: var(--ok); }
 
 /* --- dialogs ------------------------------------------------------------- */
