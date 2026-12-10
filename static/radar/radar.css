@@ -49,6 +49,22 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .time { display: flex; align-items: center; gap: clamp(1rem, 2vw, 1.75rem); }
 
+.brand {
+  display: flex; align-items: center; gap: 0.6rem;
+  padding-right: clamp(1rem, 2vw, 1.75rem);
+  border-right: 1px solid var(--line);
+}
+.brand-mark { width: 2.6rem; height: 2.6rem; flex: none; }
+.brand-mark circle { fill: none; stroke: rgba(242, 193, 78, 0.45); stroke-width: 1.2; }
+.brand-mark .sweep { fill: rgba(242, 193, 78, 0.28); stroke: none; transform-origin: 16px 16px; animation: brand-sweep 6s linear infinite; }
+.brand-mark .blip { fill: #ff3b4f; stroke: none; }
+@keyframes brand-sweep { to { transform: rotate(360deg); } }
+.brand-name {
+  font-family: var(--mono); font-size: 1.1rem; letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--ink-2); white-space: nowrap;
+}
+.brand-name b { color: #f2c14e; font-weight: 700; }
+
 .clock {
   font-size: clamp(2.4rem, min(5vw, 7vh), 4.2rem);
   font-weight: 200;
@@ -297,6 +313,7 @@ dialog .actions .ghost:first-child { margin-right: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .brand-mark .sweep { animation: none; }
   #sky { display: none; }
   .toast, .toast.P1, .card.flash, .lines li.flash { animation: none; }
 }
