@@ -402,4 +402,5 @@ a.ghost.btn { border: 1px solid var(--line); color: var(--ink); }
   .card { gap: 0.15rem 0.7rem; padding: 0.55rem 0.75rem; }
   .card .side { flex-direction: column; gap: 0.25rem; align-self: start; }
   .card .tier-label { font-size: 0.58rem; letter-spacing: 0.1em; }
+  .card .sub { display: none; } /* impact, product and CVE ID: tap the card for them */
 }
