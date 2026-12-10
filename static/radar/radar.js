@@ -2,8 +2,6 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const KEY_STACK = "radar.stack";
-  const KEY_DONE = "radar.patched";
-  const KEY_SHOW_DONE = "radar.showPatched";
   const KEY_FEED = "radar.feed";
   const KEY_ALERTED = "radar.alerted";
   const KEY_NOTIFY = "radar.notify";
@@ -56,8 +54,9 @@
     }
     save("radar.stackVersion", 2);
   }
-  let patched = new Set(load(KEY_DONE, []));
-  let showPatched = load(KEY_SHOW_DONE, false);
+  // The patched list was removed; drop what older versions saved so nothing stays hidden.
+  localStorage.removeItem("radar.patched");
+  localStorage.removeItem("radar.showPatched");
   let feed = null;
   let baseTitle = "Threat Radar";
 
@@ -243,12 +242,6 @@
     return [impact(i), vendorProduct(i), h.length ? `hits ${h.join(", ")}` : ""].filter(Boolean).join(" · ");
   }
 
-  function markPatched(id) {
-    patched.has(id) ? patched.delete(id) : patched.add(id);
-    save(KEY_DONE, [...patched]);
-    render();
-  }
-
   // Score ring: filled to the score, colored by band.
   const scoreColor = (s) => (s >= 90 ? "#ff3b4f" : s >= 75 ? "#ff7a45" : s >= 55 ? "#ffb547" : "#7d8aa6");
   function ring(score, size) {
@@ -331,7 +324,7 @@
   function render() {
     if (!feed) return;
     buildMatchers();
-    const visible = feed.items.filter((i) => showPatched || !patched.has(i.id));
+    const visible = feed.items;
     view = { now: [], week: [], later: [], outside: [], sigs: [] };
     for (const i of visible) {
       if (!matchText(itemText(i))) view.outside.push(i);
@@ -425,7 +418,7 @@
     buildMatchers();
     const out = [];
     for (const i of feed.items) {
-      if (i.tier !== "P1" || patched.has(i.id)) continue;
+      if (i.tier !== "P1") continue;
       const kw = matchText(itemText(i));
       if (kw) out.push({ key: `${i.id}:${i.tier}`, tier: i.tier, id: i.id, title: headline(i), reason: reason(i), kw, escalated: !!alerted?.[`${i.id}:P2`] });
     }
@@ -552,24 +545,16 @@
   const dlg = $("settings");
   $("open-settings").addEventListener("click", () => {
     $("stack").value = stack.join("\n");
-    $("show-patched").checked = showPatched;
     dlg.showModal();
   });
   $("save").addEventListener("click", () => {
     stack = $("stack").value.split("\n").map((l) => l.trim().toLowerCase()).filter(Boolean);
-    showPatched = $("show-patched").checked;
     save(KEY_STACK, stack);
-    save(KEY_SHOW_DONE, showPatched);
     dlg.close();
     render();
     seedAlerts(); // a stack edit should not flood you with popups for old items
   });
   $("cancel").addEventListener("click", () => dlg.close());
-  $("clear-patched").addEventListener("click", () => {
-    patched = new Set();
-    save(KEY_DONE, []);
-    render();
-  });
 
   // --- background: night sky that is also a network -------------------------
   function sky() {

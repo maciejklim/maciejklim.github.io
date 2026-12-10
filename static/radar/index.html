@@ -9,7 +9,7 @@
         content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://services.nvd.nist.gov https://cveawg.mitre.org https://api.first.org https://cvefeed.io https://hn.algolia.com https://api.rss2json.com; base-uri 'none'; form-action 'none'">
   <title>Threat Radar</title>
   <link rel="icon" href="/favicon-32x32.png">
-  <link rel="stylesheet" href="radar.css?v=31">
+  <link rel="stylesheet" href="radar.css?v=32">
 </head>
 <body>
   <canvas id="sky" aria-hidden="true"></canvas>
@@ -86,16 +86,14 @@
       <h2>Your stack</h2>
       <p>One product or vendor per line. Saved only in this browser.</p>
       <textarea id="stack" rows="14" spellcheck="false"></textarea>
-      <label class="row"><input type="checkbox" id="show-patched"> Show items I marked patched</label>
       <div class="actions">
-        <button type="button" id="clear-patched" class="ghost">Clear patched list</button>
         <button type="button" id="cancel" class="ghost">Cancel</button>
         <button type="button" id="save" class="primary">Save</button>
       </div>
     </div>
   </dialog>
 
-  <script src="feed.js?v=31"></script>
-  <script src="radar.js?v=31"></script>
+  <script src="feed.js?v=32"></script>
+  <script src="radar.js?v=32"></script>
 </body>
 </html>
