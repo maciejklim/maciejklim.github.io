@@ -1,0 +1,365 @@
+"use strict";
+// Builds the CVE feed in the browser. Every source here sends CORS headers,
+// so no server or build step is needed. Your stack never leaves the browser:
+// these requests are the same for every visitor.
+window.RadarFeed = (() => {
+  const DAY = 864e5;
+  const KEV_DAYS = 30;
+  const NEWS_DAYS = 7;
+  const SIGNAL_DAYS = 3;
+  const P1_FRESH_DAYS = 14; // older KEV entries drop to P2: they should already be in progress
+  const RECORD_TTL = 6 * 3600e3;
+  const SWEEP_DAYS = 14;          // stack sweep looks back this far
+  const SWEEP_TTL = 30 * 60e3;    // re-check each stack keyword every 30 min
+  const SOURCE_TTL = 15 * 60e3;   // reuse KEV/NVD/news between light rebuilds
+
+  const NVD = "https://services.nvd.nist.gov/rest/json/cves/2.0";
+  const CVE_ORG = "https://cveawg.mitre.org/api/cve/";
+  const EPSS = "https://api.first.org/data/v1/epss";
+  const NEWSROOM = "https://cvefeed.io/rssfeed/newsroom.xml";
+  const HN = "https://hn.algolia.com/api/v1/search_by_date";
+  const RSS2JSON = "https://api.rss2json.com/v1/api.json?rss_url=";
+  const RSS_FEEDS = {
+    "The Hacker News": "https://feeds.feedburner.com/TheHackersNews",
+    "BleepingComputer": "https://www.bleepingcomputer.com/feed/",
+    "Dark Reading": "https://www.darkreading.com/rss.xml",
+    "SecurityWeek": "https://www.securityweek.com/feed/",
+    "The Register": "https://www.theregister.com/security/headlines.atom",
+    "Help Net Security": "https://www.helpnetsecurity.com/feed/",
+    "Krebs": "https://krebsonsecurity.com/feed/",
+  };
+  const HOST_NAMES = {
+    "thehackernews.com": "The Hacker News", "darkreading.com": "Dark Reading",
+    "bleepingcomputer.com": "BleepingComputer", "securityweek.com": "SecurityWeek",
+    "crowdstrike.com": "CrowdStrike", "huntress.com": "Huntress", "rapid7.com": "Rapid7",
+    "helpnetsecurity.com": "Help Net Security", "theregister.com": "The Register",
+    "news.ycombinator.com": "Hacker News",
+  };
+
+  const CVE_RE = /CVE-\d{4}-\d{4,7}/gi;
+  const URGENT_RE = /zero[- ]day|0[- ]day|actively exploited|exploited in the wild|under attack|emergency (patch|update)|out[- ]of[- ]band|remote code execution|\bRCE\b|critical (flaw|bug|vulnerability)|mass exploitation|wormable/i;
+  const EXPLOITED_RE = /actively exploited|exploited in the wild|under (active )?(attack|exploitation)|in active (attacks?|exploitation|cyberattacks?)|hackers (exploit|target|abuse)|zero[- ]day|0[- ]day|exploitation (attempts|underway|observed)|mass[- ]exploit|exploitation of/i;
+  const ROUNDUP_RE = /recap|roundup|week in review|weekly|this week in|patch tuesday|\b\d[\d,]*\+? (security )?(flaws|vulnerabilities|bugs|cves)\b/i;
+  const QUOTED_RE = /['"‘’“”]([A-Za-z0-9][\w.-]{2,24}(?: [A-Z][\w-]{1,15})?)['"‘’“”]/g;
+  const LEAD_RE = /^([A-Za-z0-9-]{4,20}):\s/;
+  const COINED_RE = /[a-z][A-Z]|[A-Za-z]\d|\d[A-Za-z]/;
+
+  // --- helpers --------------------------------------------------------------
+  async function get(url, type = "json", ms = 25000) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ms);
+    try {
+      const r = await fetch(url, { signal: ctl.signal, referrerPolicy: "no-referrer" });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return type === "json" ? await r.json() : await r.text();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  const text = (html) => {
+    const t = new DOMParser().parseFromString(html || "", "text/html").body.textContent || "";
+    return t.replace(/\s+/g, " ").trim();
+  };
+  const clip = (t, n) => (!t || t.length <= n ? t || "" : t.slice(0, n - 1).replace(/\s\S*$/, "") + "…");
+  const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+
+  async function pool(list, n, fn) {
+    const out = new Array(list.length);
+    let i = 0;
+    await Promise.all(Array.from({ length: n }, async () => {
+      while (i < list.length) { const k = i++; out[k] = await fn(list[k]).catch(() => null); }
+    }));
+    return out;
+  }
+
+  const store = {
+    get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* quota: skip cache */ } },
+  };
+
+  // --- sources --------------------------------------------------------------
+  async function nvd(params) {
+    const d = await get(`${NVD}?${params}`, "json", 40000);
+    return (d.vulnerabilities || []).map((v) => v.cve);
+  }
+
+  async function fetchKev() {
+    const end = new Date(), start = new Date(Date.now() - KEV_DAYS * DAY);
+    const cves = await nvd(`hasKev&kevStartDate=${start.toISOString()}&kevEndDate=${end.toISOString()}`);
+    const out = {};
+    for (const c of cves) {
+      out[c.id.toUpperCase()] = {
+        added: c.cisaExploitAdd, due: c.cisaActionDue,
+        name: c.cisaVulnerabilityName, action: clip(c.cisaRequiredAction, 200),
+      };
+    }
+    return out;
+  }
+
+  async function fetchCritical() {
+    const end = new Date(), start = new Date(Date.now() - NEWS_DAYS * DAY);
+    const cves = await nvd(`cvssV3Severity=CRITICAL&pubStartDate=${start.toISOString()}&pubEndDate=${end.toISOString()}&resultsPerPage=200`);
+    return cves.map((c) => c.id.toUpperCase());
+  }
+
+  async function fetchNewsroom() {
+    const xml = new DOMParser().parseFromString(await get(NEWSROOM, "text"), "application/xml");
+    return [...xml.querySelectorAll("item")].map((it) => {
+      const url = it.querySelector("link")?.textContent?.trim() || "";
+      const h = host(url);
+      return {
+        title: text(it.querySelector("title")?.textContent),
+        url, source: HOST_NAMES[h] || h,
+        date: new Date(it.querySelector("pubDate")?.textContent || 0),
+        desc: clip(text(it.querySelector("description")?.textContent), 600),
+      };
+    });
+  }
+
+  async function fetchRss(name, url) {
+    const d = await get(RSS2JSON + encodeURIComponent(url));
+    if (d.status !== "ok") throw new Error(d.message || "rss2json error");
+    return d.items.map((it) => ({
+      title: text(it.title), url: it.link, source: name,
+      date: new Date(it.pubDate.replace(" ", "T") + "Z"),
+      desc: clip(text(it.description), 600),
+    }));
+  }
+
+  async function fetchHN() {
+    const since = Math.floor((Date.now() - NEWS_DAYS * DAY) / 1000);
+    const d = await get(`${HN}?query=CVE&tags=story&hitsPerPage=100&numericFilters=created_at_i>${since}`);
+    return d.hits.filter((h) => h.title).map((h) => ({
+      title: h.title, url: h.url || `https://news.ycombinator.com/item?id=${h.objectID}`,
+      source: "Hacker News", date: new Date(h.created_at), desc: "",
+    }));
+  }
+
+  function bestCvss(metrics) {
+    let best = null;
+    for (const m of metrics || []) {
+      for (const k of ["cvssV4_0", "cvssV3_1", "cvssV3_0"]) {
+        const s = m[k]?.baseScore;
+        if (typeof s === "number") best = Math.max(best ?? 0, s);
+      }
+    }
+    return best;
+  }
+
+  function parseRecord(rec) {
+    const c = rec?.containers || {};
+    const cna = c.cna || {};
+    const aff = cna.affected || [];
+    const out = {
+      title: cna.title,
+      summary: (cna.descriptions || []).find((d) => (d.lang || "en").startsWith("en"))?.value,
+      cvss: bestCvss(cna.metrics),
+      published: rec?.cveMetadata?.datePublished,
+      vendor: aff[0]?.vendor, product: aff[0]?.product,
+      products: [...new Set(aff.map((a) => a.product).filter(Boolean))].slice(0, 6),
+    };
+    for (const adp of c.adp || []) {
+      if (out.cvss == null) out.cvss = bestCvss(adp.metrics);
+      for (const m of adp.metrics || []) {
+        if (m.other?.type === "ssvc") {
+          const o = Object.assign({}, ...(m.other.content?.options || []));
+          out.ssvc = { exploitation: o.Exploitation, automatable: o.Automatable, impact: o["Technical Impact"] };
+        }
+      }
+    }
+    out.summary = clip(out.summary, 320);
+    return out;
+  }
+
+  async function fetchRecords(ids) {
+    const cache = store.get("radar.records", {});
+    const now = Date.now();
+    const todo = ids.filter((id) => !(cache[id] && now - cache[id].at < RECORD_TTL));
+    const got = await pool(todo, 8, (id) => get(CVE_ORG + id).then(parseRecord));
+    todo.forEach((id, k) => { if (got[k]) cache[id] = { at: now, r: got[k] }; });
+    const keep = new Set(ids);
+    for (const id of Object.keys(cache)) if (!keep.has(id)) delete cache[id];
+    store.set("radar.records", cache);
+    return Object.fromEntries(ids.map((id) => [id, cache[id]?.r || {}]));
+  }
+
+  async function fetchEpss(ids) {
+    const out = {};
+    for (let i = 0; i < ids.length; i += 50) {
+      try {
+        const d = await get(`${EPSS}?cve=${ids.slice(i, i + 50).join(",")}`);
+        for (const r of d.data || []) out[r.cve.toUpperCase()] = { epss: +r.epss, pct: +r.percentile };
+      } catch { /* EPSS is a nice-to-have */ }
+    }
+    return out;
+  }
+
+  // --- scoring --------------------------------------------------------------
+  const outlets = (i) => new Set(i.news.map((n) => n.source)).size;
+  const BUZZ = [0, 10, 16, 20, 23, 25];
+
+  function exploitation(i) {
+    if (i.kev || i.ssvc?.exploitation === "active") return "confirmed";
+    if (i.news.some((n) => EXPLOITED_RE.test(n.title))) return "reported";
+    if (i.ssvc?.exploitation === "poc") return "poc";
+    return null;
+  }
+
+  // Explicit rules, so a P1 can always be explained in one sentence.
+  function tier(i) {
+    const cvss = i.cvss || 0, n = outlets(i), ex = i.exploitation;
+    const severeRemote = i.ssvc?.automatable === "yes" && i.ssvc?.impact === "total";
+    const freshCut = new Date(Date.now() - P1_FRESH_DAYS * DAY).toISOString().slice(0, 10);
+    const fresh = n >= 1 || (i.kev?.added || "") >= freshCut;
+    const exploited = ex === "confirmed" || ex === "reported";
+    if (exploited && fresh && (cvss >= 8 || n >= 2)) return "P1";
+    // Brand-new, remote, no-interaction, full-takeover bugs are P1 before anyone writes about them.
+    const newCve = (i.published || "") >= freshCut;
+    if (cvss >= 9.5 && (n >= 2 || (severeRemote && newCve))) return "P1";
+    if (exploited || (cvss >= 9 && n >= 1)) return "P2";
+    return "P3";
+  }
+
+  // 0-100 urgency for ordering, floored and capped by tier so the number matches the label.
+  function score(i) {
+    let s = { confirmed: 35, reported: 25, poc: 15 }[i.exploitation] || 0;
+    const cvss = i.cvss || 0;
+    s += cvss >= 9 ? 25 : cvss >= 7 ? 15 : cvss * 1.5;
+    s += (i.epss || 0) * 15;
+    s += BUZZ[Math.min(outlets(i), 5)];
+    if (i.ssvc?.automatable === "yes") s += 5;
+    if (i.ssvc?.impact === "total") s += 3;
+    const [lo, hi] = { P1: [75, 100], P2: [55, 74], P3: [0, 54] }[i.tier];
+    return Math.round(Math.min(hi, Math.max(lo, s)));
+  }
+
+  // Coined vuln name (NemesIIS, IIS2Bleed) from headlines, if any.
+  function nickname(titles) {
+    const votes = {};
+    const vote = (w, n) => { votes[w] = (votes[w] || 0) + n; };
+    for (const t of titles) {
+      for (const m of t.matchAll(QUOTED_RE)) vote(m[1], 2);
+      const lead = t.match(LEAD_RE);
+      if (lead && COINED_RE.test(lead[1])) vote(lead[1], 2);
+      for (const w of t.match(/\b[A-Za-z][A-Za-z0-9]{3,20}\b/g) || []) {
+        if (COINED_RE.test(w) && !/^(CVE|CVSS)|^[a-z]+\d+$/i.test(w)) vote(w, 1);
+      }
+    }
+    const best = Object.entries(votes).sort((a, b) => b[1] - a[1])[0];
+    if (!best) return null;
+    return best[1] >= 2 || /[A-Za-z]\d[A-Za-z]/.test(best[0]) ? best[0] : null;
+  }
+
+  const shortTitle = (n) => n && n.trim().replace(/\s+Vulnerabilit(y|ies)$/, "");
+
+  // --- stack sweep ------------------------------------------------------------
+  // NVD's severity filter skips CVEs it hasn't analyzed yet, even when the vendor
+  // scored them 10.0 (TeamViewer, Dec 2026). So search NVD for each stack keyword,
+  // one at a time to respect its rate limit, and keep anything scored 9+.
+  const metricScores = (cve) => Object.values(cve.metrics || {}).flat()
+    .map((m) => m.cvssData?.baseScore).filter((x) => typeof x === "number");
+  const sweepIds = () => [...new Set(Object.values(store.get("radar.sweep", {})).flatMap((v) => v.ids))];
+
+  // Returns true when it found a CVE the page hasn't seen yet.
+  async function sweep(stack) {
+    const cache = store.get("radar.sweep", {});
+    for (const k of Object.keys(cache)) if (!stack.includes(k)) delete cache[k];
+    const now = Date.now();
+    const next = stack.filter((k) => k.length >= 3 && !(cache[k] && now - cache[k].at < SWEEP_TTL))
+      .sort((a, b) => (cache[a]?.at || 0) - (cache[b]?.at || 0))[0];
+    if (!next) { store.set("radar.sweep", cache); return false; }
+    const before = new Set(sweepIds());
+    const start = new Date(now - SWEEP_DAYS * DAY);
+    const cves = await nvd(`keywordSearch=${encodeURIComponent(next)}&pubStartDate=${start.toISOString()}&pubEndDate=${new Date(now).toISOString()}&resultsPerPage=500`);
+    const ids = cves.filter((c) => Math.max(0, ...metricScores(c)) >= 9 || c.cisaExploitAdd).map((c) => c.id.toUpperCase());
+    cache[next] = { at: now, ids };
+    store.set("radar.sweep", cache);
+    return ids.some((id) => !before.has(id));
+  }
+
+  // --- build ------------------------------------------------------------------
+  // light = reuse KEV/NVD/news fetched in the last 15 min (used after a sweep hit).
+  async function build(prev, { light = false } = {}) {
+    const errors = [];
+    const guard = (label, p, fallback) => p.catch((e) => { errors.push(`${label}: ${e.message}`); return fallback; });
+
+    const cached = store.get("radar.src", null);
+    let kev, critical, newsroom = [], hn = [], rss = [];
+    if (light && cached && Date.now() - cached.at < SOURCE_TTL) {
+      ({ kev, critical } = cached);
+    } else {
+      [kev, critical, newsroom, hn, ...rss] = await Promise.all([
+        guard("NVD KEV", fetchKev(), {}),
+        guard("NVD", fetchCritical(), []),
+        guard("cvefeed", fetchNewsroom(), []),
+        guard("Hacker News", fetchHN(), []),
+        ...Object.entries(RSS_FEEDS).map(([n, u]) => guard(n, fetchRss(n, u), [])),
+      ]);
+      store.set("radar.src", { at: Date.now(), kev, critical });
+    }
+
+    // Feeds only return their latest items, so keep a rolling 7-day archive in
+    // this browser. Opening the page once a day means no headline is missed.
+    const cutoff = Date.now() - NEWS_DAYS * DAY;
+    const archived = store.get("radar.news", []).map((n) => ({ ...n, date: new Date(n.date) }));
+    const seenUrl = new Set();
+    const news = [newsroom, hn, ...rss].flat().concat(archived).filter((n) => {
+      if (!n.title || !(n.date >= cutoff) || seenUrl.has(n.url)) return false;
+      seenUrl.add(n.url);
+      return true;
+    });
+    store.set("radar.news", news.map((n) => ({ ...n, desc: n.desc.slice(0, 400), date: n.date.toISOString() })));
+
+    const mentions = {};
+    const signals = [];
+    for (const n of news) {
+      // A CVE named in the headline is the subject. CVEs only in the body count
+      // when there are one or two: long write-ups list related bugs in passing.
+      const inTitle = new Set((n.title.match(CVE_RE) || []).map((x) => x.toUpperCase()));
+      const inBody = new Set((n.desc.match(CVE_RE) || []).map((x) => x.toUpperCase()));
+      const ids = inTitle.size ? inTitle : inBody.size <= 2 ? inBody : new Set();
+      const anyCve = inTitle.size || inBody.size;
+      for (const id of ids) (mentions[id] ||= []).push(n);
+      if (!anyCve && URGENT_RE.test(n.title) && !ROUNDUP_RE.test(n.title) && n.date >= Date.now() - SIGNAL_DAYS * DAY) {
+        signals.push({ title: n.title, url: n.url, source: n.source, date: n.date.toISOString(), text: n.desc.slice(0, 300) });
+      }
+    }
+
+    const ids = [...new Set([...Object.keys(kev), ...critical, ...Object.keys(mentions), ...sweepIds()])].sort();
+    const [records, epss] = await Promise.all([fetchRecords(ids), fetchEpss(ids)]);
+    const firstSeen = Object.fromEntries((prev?.items || []).map((i) => [i.id, i.first_seen]));
+    const now = new Date().toISOString();
+
+    const items = ids.map((id) => {
+      const r = records[id] || {};
+      const k = kev[id];
+      const arts = (mentions[id] || []).sort((a, b) => b.date - a.date);
+      const bySource = new Map();
+      for (const a of arts) if (!bySource.has(a.source)) bySource.set(a.source, a);
+      const item = {
+        id,
+        nickname: nickname(arts.map((a) => a.title)),
+        title: shortTitle(k?.name) || r.title || arts[0]?.title || id,
+        vendor: r.vendor || "", product: r.product || "", products: r.products || [],
+        summary: r.summary || "",
+        cvss: r.cvss ?? null,
+        epss: epss[id]?.epss ?? null,
+        ssvc: r.ssvc || null,
+        kev: k ? { added: k.added, due: k.due, action: k.action } : null,
+        news: [...bySource.values()].slice(0, 6).map((a) => ({ title: a.title, url: a.url, source: a.source, date: a.date.toISOString() })),
+        published: r.published,
+        first_seen: firstSeen[id] || now,
+      };
+      item.exploitation = exploitation(item);
+      item.tier = tier(item);
+      item.score = score(item);
+      return item;
+    }).sort((a, b) => b.score - a.score);
+
+    signals.sort((a, b) => (a.date < b.date ? 1 : -1));
+    return { generated: now, errors, items, signals: signals.slice(0, 40) };
+  }
+
+  return { build, sweep };
+})();

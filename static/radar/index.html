@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://services.nvd.nist.gov https://cveawg.mitre.org https://api.first.org https://cvefeed.io https://hn.algolia.com https://api.rss2json.com; base-uri 'none'; form-action 'none'">
+  <title>Radar</title>
+  <link rel="icon" href="/favicon-32x32.png">
+  <link rel="stylesheet" href="radar.css">
+</head>
+<body>
+  <canvas id="sky" aria-hidden="true"></canvas>
+
+  <header class="top">
+    <div class="time">
+      <div class="clock"><span id="hm">--:--</span><span id="sec" class="sec">--</span></div>
+      <div class="meta">
+        <span id="date" class="date"></span>
+        <span id="utc"></span>
+      </div>
+    </div>
+    <figure class="moon">
+      <svg id="moon" viewBox="0 0 200 200" role="img"></svg>
+    </figure>
+  </header>
+
+  <main id="main">
+    <h2 class="section-h">Patch now <span id="now-count" class="count"></span></h2>
+    <div id="now" class="cards"></div>
+    <div id="week-wrap" hidden>
+      <h2 class="section-h">This week <span id="week-count" class="count"></span></h2>
+      <ul id="week-list" class="lines"></ul>
+    </div>
+    <button id="overflow" type="button" class="ghost overflow" hidden></button>
+  </main>
+
+  <footer>
+    <span id="status">loading feed from sources…</span>
+    <span class="foot-btns">
+      <button id="open-more" type="button" class="ghost">More</button>
+      <button id="refresh" type="button" class="ghost">Refresh</button>
+      <button id="notify" type="button" class="ghost">Desktop alerts: off</button>
+      <button id="open-settings" type="button" class="ghost">Stack</button>
+    </span>
+  </footer>
+
+  <div id="toasts" class="toasts" aria-live="assertive"></div>
+
+  <dialog id="more" class="panel">
+    <div class="panel-head">
+      <h2>Everything else</h2>
+      <button type="button" id="close-more" class="ghost">Close</button>
+    </div>
+    <section id="m-now-wrap"><h3 class="section-h">Patch now and this week</h3><ul id="m-now" class="rows"></ul></section>
+    <section id="m-sig-wrap"><h3 class="section-h">Early signals <span class="hint">on your stack, no CVE yet</span></h3><ul id="m-sig" class="rows sig"></ul></section>
+    <section id="m-later-wrap"><h3 class="section-h">Next cycle</h3><ul id="m-later" class="rows"></ul></section>
+    <section><h3 class="section-h" id="m-out-h">Outside your stack</h3><ul id="m-out" class="rows"></ul></section>
+  </dialog>
+
+  <dialog id="settings">
+    <div>
+      <h2>Your stack</h2>
+      <p>One product or vendor per line. Saved only in this browser.</p>
+      <textarea id="stack" rows="14" spellcheck="false"></textarea>
+      <label class="row"><input type="checkbox" id="show-patched"> Show items I marked patched</label>
+      <div class="actions">
+        <button type="button" id="clear-patched" class="ghost">Clear patched list</button>
+        <button type="button" id="cancel" class="ghost">Cancel</button>
+        <button type="button" id="save" class="primary">Save</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="feed.js"></script>
+  <script src="radar.js"></script>
+</body>
+</html>

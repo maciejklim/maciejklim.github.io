@@ -1,0 +1,536 @@
+"use strict";
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const KEY_STACK = "radar.stack";
+  const KEY_DONE = "radar.patched";
+  const KEY_SHOW_DONE = "radar.showPatched";
+  const KEY_FEED = "radar.feed";
+  const KEY_ALERTED = "radar.alerted";
+  const KEY_NOTIFY = "radar.notify";
+  const FEED_TTL = 15 * 60 * 1000; // rebuild from sources every 15 minutes
+  const STALE_MIN = 60;
+
+  // Guessed MSP stack. Edit it on the page; it lives only in localStorage.
+  const DEFAULT_STACK = [
+    "windows", "windows server", "exchange", "iis", "sharepoint", "active directory",
+    "microsoft office", "outlook", ".net", "sql server", "microsoft 365", "entra",
+    "edge", "chrome", "firefox", "adobe acrobat",
+    "fortinet", "fortigate", "fortios", "forticlient", "sonicwall", "watchguard",
+    "teamviewer", "screenconnect", "connectwise", "syncro",
+    "veeam", "vmware", "esxi", "vcenter", "proxmox", "synology",
+    "ubiquiti", "unifi", "cisco asa", "meraki",
+  ];
+
+  // --- storage --------------------------------------------------------------
+  const load = (k, fallback) => {
+    try { const v = JSON.parse(localStorage.getItem(k)); return v ?? fallback; } catch { return fallback; }
+  };
+  const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+  let stack = load(KEY_STACK, DEFAULT_STACK);
+  let patched = new Set(load(KEY_DONE, []));
+  let showPatched = load(KEY_SHOW_DONE, false);
+  let feed = null;
+  let baseTitle = "Radar";
+
+  // --- dom helper (all feed text goes through textContent) -----------------
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === "class") el.className = v;
+      else if (k === "href") { if (/^https?:\/\//i.test(v)) el.href = v; }
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v);
+    }
+    for (const kid of kids.flat()) {
+      if (kid == null || kid === false) continue;
+      el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    }
+    return el;
+  }
+
+  // --- clock, date, patch tuesday ------------------------------------------
+  const pad = (n) => String(n).padStart(2, "0");
+
+  function tick() {
+    const now = new Date();
+    $("hm").textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    $("sec").textContent = pad(now.getSeconds());
+    $("date").textContent = now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+    $("utc").textContent = `UTC ${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())}`;
+    if (now.getSeconds() === 0) { drawMoon(now); renderStatus(); }
+  }
+
+  // --- moon -----------------------------------------------------------------
+  const SYNODIC = 29.530588853;
+  const NEW_MOON_REF = Date.UTC(2000, 0, 6, 18, 14);
+  const PHASES = [
+    [1.84566, "New moon"], [5.53699, "Waxing crescent"], [9.22831, "First quarter"],
+    [12.91963, "Waxing gibbous"], [16.61096, "Full moon"], [20.30228, "Waning gibbous"],
+    [23.99361, "Last quarter"], [27.68493, "Waning crescent"], [SYNODIC, "New moon"],
+  ];
+  const CRATERS = [[72, 70, 14], [118, 62, 9], [128, 118, 18], [82, 128, 11], [104, 92, 7], [60, 104, 8], [140, 88, 6], [98, 150, 9]];
+  const SVG = "http://www.w3.org/2000/svg";
+  const s = (tag, attrs) => {
+    const el = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    return el;
+  };
+
+  function drawMoon(now) {
+    const age = (((now - NEW_MOON_REF) / 864e5) % SYNODIC + SYNODIC) % SYNODIC;
+    const p = age / SYNODIC;
+    const illum = (1 - Math.cos(2 * Math.PI * p)) / 2;
+    const name = PHASES.find(([limit]) => age < limit)[1];
+
+    const cx = 100, cy = 100, r = 84;
+    const rx = Math.abs(Math.cos(2 * Math.PI * p)) * r;
+    const top = `${cx},${cy - r}`, bot = `${cx},${cy + r}`;
+    let d;
+    if (p < 0.5) d = `M${top} A${r},${r} 0 0 1 ${bot} A${rx},${r} 0 0 ${p < 0.25 ? 0 : 1} ${top}Z`;
+    else d = `M${top} A${r},${r} 0 0 0 ${bot} A${rx},${r} 0 0 ${p < 0.75 ? 0 : 1} ${top}Z`;
+
+    const svg = $("moon");
+    svg.replaceChildren();
+    const defs = s("defs", {});
+    const lit = s("radialGradient", { id: "lit", cx: "40%", cy: "38%", r: "70%" });
+    lit.append(s("stop", { offset: "0%", "stop-color": "#fbfaf2" }), s("stop", { offset: "100%", "stop-color": "#c9c6b8" }));
+    const clip = s("clipPath", { id: "litclip" });
+    clip.append(s("path", { d }));
+    defs.append(lit, clip);
+    svg.append(defs);
+    svg.append(s("circle", { cx, cy, r, fill: "#1a1f2e" })); // earthshine side
+    const litGroup = s("g", { "clip-path": "url(#litclip)" });
+    litGroup.append(s("circle", { cx, cy, r, fill: "url(#lit)" }));
+    for (const [x, y, cr] of CRATERS) {
+      litGroup.append(s("circle", { cx: x, cy: y, r: cr, fill: "#a8a596", opacity: 0.35 }));
+    }
+    svg.append(litGroup);
+    for (const [x, y, cr] of CRATERS) {
+      svg.append(s("circle", { cx: x, cy: y, r: cr, fill: "#000", opacity: 0.12 }));
+    }
+    svg.append(s("circle", { cx, cy, r, fill: "none", stroke: "rgba(255,255,255,0.08)" }));
+
+    svg.setAttribute("aria-label", `${name}, ${Math.round(illum * 100)}% lit`);
+  }
+
+  // --- matching -------------------------------------------------------------
+  const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  let matchers = [];
+  function buildMatchers() {
+    matchers = stack.filter(Boolean).map((kw) => ({
+      kw,
+      re: new RegExp(`(^|[^a-z0-9])${esc(kw.toLowerCase())}($|[^a-z0-9])`, "i"),
+    }));
+  }
+  const matchText = (text) => matchers.filter((m) => m.re.test(text)).map((m) => m.kw).slice(0, 3).join(", ");
+  // Headlines only count toward a stack match when the record names no product.
+  const real = (x) => (x && !/^n\/?a$/i.test(x.trim()) ? x : "");
+  const itemText = (i) => [i.nickname, real(i.vendor), real(i.product), ...(i.products || []).map(real), i.title,
+    ...(real(i.vendor) || real(i.product) ? [] : i.news.map((n) => n.title))].join(" | ");
+  const vendorProduct = (i) => (i.product && i.vendor && i.product.toLowerCase().startsWith(i.vendor.toLowerCase())
+    ? i.product : [i.vendor, i.product].map(real).filter(Boolean).join(" "));
+
+  // --- render ---------------------------------------------------------------
+  const ago = (iso) => {
+    const min = Math.round((Date.now() - new Date(iso)) / 6e4);
+    if (min < 60) return `${min}m ago`;
+    if (min < 2880) return `${Math.round(min / 60)}h ago`;
+    return `${Math.round(min / 1440)}d ago`;
+  };
+  const cveLink = (id) => `https://www.cve.org/CVERecord?id=${id}`;
+
+  // Tags: the few facts that decide urgency. Order matters: most decisive first.
+  function tags(i, max = 6) {
+    const out = [];
+    if (Date.now() - new Date(i.first_seen) < 864e5) out.push(["new", "NEW"]);
+    if (i.kev) out.push(["bad", `KEV · due ${i.kev.due.slice(5)}`]);
+    else if (i.exploitation === "confirmed") out.push(["bad", "Exploited"]);
+    else if (i.exploitation === "reported") out.push(["bad", "Exploitation reported"]);
+    else if (i.exploitation === "poc") out.push(["warn", "Public PoC"]);
+    if (i.cvss != null) out.push([i.cvss >= 9 ? "warn" : "", `CVSS ${i.cvss.toFixed(1)}`]);
+    if (i.epss != null && i.epss >= 0.01) out.push(["", `EPSS ${Math.round(i.epss * 100)}%`]);
+    const n = new Set(i.news.map((x) => x.source)).size;
+    if (n) out.push(["", `${n} outlet${n > 1 ? "s" : ""}`]);
+    return out.slice(0, max).map(([c, t]) => h("span", { class: `tag ${c}` }, t));
+  }
+
+  // "Microsoft .NET Framework Code Injection" -> ".NET Framework Code Injection"
+  function stripVendor(i) {
+    const v = real(i.vendor);
+    let t = i.title || i.id;
+    if (v && t.toLowerCase().startsWith(v.toLowerCase() + " ")) t = t.slice(v.length + 1);
+    return t;
+  }
+  const headline = (i) => i.nickname || stripVendor(i);
+  const subtext = (i) => (i.nickname ? stripVendor(i) : vendorProduct(i));
+
+  function markPatched(id) {
+    patched.has(id) ? patched.delete(id) : patched.add(id);
+    save(KEY_DONE, [...patched]);
+    render();
+  }
+
+  function card(i) {
+    return h("article", { class: "card", "data-id": i.id },
+      h("h3", { title: i.title }, headline(i)),
+      h("div", { class: "side" },
+        h("span", { class: "tier-label" }, h("b", {}, i.score), "PATCH NOW"),
+        h("button", { type: "button", class: "ghost done-btn", title: "Mark patched", onclick: () => markPatched(i.id) },
+          patched.has(i.id) ? "Undo" : "Patched ✓"),
+      ),
+      h("div", { class: "sub" }, subtext(i),
+        h("a", { class: "id", href: cveLink(i.id), target: "_blank", rel: "noopener" }, i.id)),
+      h("div", { class: "tags" }, tags(i)),
+    );
+  }
+
+  function line(i) {
+    return h("li", { "data-id": i.id, title: i.title },
+      h("span", { class: "s" }, i.score),
+      h("span", { class: "t" }, headline(i), h("small", {}, i.nickname ? stripVendor(i) : i.id)),
+      h("span", { class: "tags" }, tags(i, 3)),
+    );
+  }
+
+  function row(i) {
+    return h("li", {},
+      h("span", { class: `s ${i.tier}` }, i.score),
+      h("a", { class: "id", href: cveLink(i.id), target: "_blank", rel: "noopener" }, i.id),
+      h("span", { class: "t" }, i.nickname ? `${i.nickname} · ${stripVendor(i)}` : stripVendor(i)),
+      h("span", { class: "v" }, i.kev ? "KEV" : i.cvss != null ? `CVSS ${i.cvss}` : ""),
+    );
+  }
+
+  // Hide whatever doesn't fit in the viewport and offer it behind "+N more".
+  function fit() {
+    const main = $("main");
+    const over = $("overflow");
+    const items = [...main.querySelectorAll(".card, .lines li")];
+    items.forEach((el) => (el.hidden = false));
+    $("week-wrap").hidden = !$("week-list").children.length;
+    over.hidden = true;
+    const limit = () => main.getBoundingClientRect().bottom - 4;
+    let hiddenCount = 0;
+    for (let k = items.length - 1; k >= 0; k--) {
+      const last = items.filter((el) => !el.hidden).pop();
+      const bottom = Math.max(last?.getBoundingClientRect().bottom || 0, over.hidden ? 0 : over.getBoundingClientRect().bottom);
+      if (bottom <= limit()) break;
+      items[k].hidden = true;
+      hiddenCount++;
+      over.hidden = false;
+      over.textContent = `+${hiddenCount} more`;
+    }
+    if (![...$("week-list").children].some((li) => !li.hidden)) $("week-wrap").hidden = true;
+  }
+  addEventListener("resize", () => feed && fit());
+
+  let view = { now: [], week: [], later: [], outside: [], sigs: [] };
+
+  function render() {
+    if (!feed) return;
+    buildMatchers();
+    const visible = feed.items.filter((i) => showPatched || !patched.has(i.id));
+    view = { now: [], week: [], later: [], outside: [], sigs: [] };
+    for (const i of visible) {
+      if (!matchText(itemText(i))) view.outside.push(i);
+      else view[{ P1: "now", P2: "week", P3: "later" }[i.tier]].push(i);
+    }
+    view.sigs = (feed.signals || []).map((sg) => [sg, matchText(`${sg.title} ${sg.text}`)]).filter(([, kw]) => kw);
+
+    $("now").replaceChildren(...(view.now.length
+      ? view.now.map(card)
+      : [h("div", { class: "empty" }, h("strong", {}, "Nothing to patch now."), " Go do something proactive.")]));
+    $("now-count").textContent = view.now.length || "";
+    $("week-list").replaceChildren(...view.week.map(line));
+    $("week-count").textContent = view.week.length || "";
+    fit();
+
+    baseTitle = view.now.length ? `(${view.now.length}) P1 · Radar` : "Radar";
+    if (!titleTimer) document.title = baseTitle;
+    renderStatus();
+  }
+
+  function renderMore() {
+    $("m-now").replaceChildren(...[...view.now, ...view.week].map(row));
+    $("m-sig-wrap").hidden = !view.sigs.length;
+    $("m-sig").replaceChildren(...view.sigs.map(([sg, kw]) => h("li", {},
+      h("a", { href: sg.url, target: "_blank", rel: "noopener" }, `⚡ ${sg.title}`),
+      h("span", { class: "v" }, `${sg.source} · ${ago(sg.date)} · ${kw}`))));
+    $("m-later-wrap").hidden = !view.later.length;
+    $("m-later").replaceChildren(...view.later.map(row));
+    $("m-out-h").textContent = `Outside your stack (${view.outside.length})`;
+    $("m-out").replaceChildren(...view.outside.map(row));
+  }
+  const openMore = () => { renderMore(); $("more").showModal(); };
+  $("open-more").addEventListener("click", openMore);
+  $("overflow").addEventListener("click", openMore);
+  $("close-more").addEventListener("click", () => $("more").close());
+
+  function renderStatus() {
+    const st = $("status");
+    if (!feed) return;
+    const min = (Date.now() - new Date(feed.generated)) / 6e4;
+    st.textContent = (building ? "updating from sources… · " : "") +
+      `feed updated ${ago(feed.generated)} · ${feed.items.length} CVEs tracked` +
+      (feed.errors?.length ? ` · source errors: ${feed.errors.join("; ")}` : "");
+    st.classList.toggle("stale", min > STALE_MIN || !!feed.errors?.length);
+  }
+
+  // --- feed: built in the browser (feed.js), cached so the page paints instantly ---
+  let building = false;
+  let sweepDirty = false;
+  async function refresh(force = false, light = false) {
+    if (building) return;
+    if (!force && feed && Date.now() - new Date(feed.generated) < FEED_TTL) return;
+    building = true;
+    renderStatus();
+    try {
+      const next = await window.RadarFeed.build(feed, { light });
+      if (!next.items.length && feed) {
+        // Never swap a good feed for an empty one: that would read as "nothing urgent".
+        feed.errors = [...next.errors, "no fresh data, showing last feed"];
+      } else {
+        feed = next;
+        save(KEY_FEED, feed);
+      }
+    } catch (e) {
+      if (feed) feed.errors = [`refresh failed: ${e.message}`];
+    } finally {
+      building = false;
+    }
+    render();
+    checkAlerts();
+  }
+
+  // --- alerts: pop up anything new on your stack ------------------------------
+  const EXPLOIT_WORDS = /exploited|exploitation|zero[- ]day|0[- ]day|under attack|in the wild/i;
+  let alerted = load(KEY_ALERTED, null); // { key: timestamp }, null until first run
+  const hiddenNew = [];
+
+  function reason(i) {
+    if (i.kev) return `On CISA KEV, patch by ${i.kev.due}`;
+    if (i.exploitation === "confirmed") return "Exploitation confirmed by CISA";
+    if (i.exploitation === "reported") return "Exploitation reported in the news";
+    const n = new Set(i.news.map((x) => x.source)).size;
+    return [i.cvss != null ? `CVSS ${i.cvss.toFixed(1)}` : null, n ? `${n} outlet${n > 1 ? "s" : ""}` : null].filter(Boolean).join(" · ");
+  }
+
+  function findings() {
+    buildMatchers();
+    const out = [];
+    for (const i of feed.items) {
+      if (i.tier !== "P1" || patched.has(i.id)) continue;
+      const kw = matchText(itemText(i));
+      if (kw) out.push({ key: `${i.id}:${i.tier}`, tier: i.tier, id: i.id, title: headline(i), reason: reason(i), kw, escalated: !!alerted?.[`${i.id}:P2`] });
+    }
+    for (const sg of feed.signals || []) {
+      if (!EXPLOIT_WORDS.test(sg.title)) continue; // only signals that say it's being exploited
+      const kw = matchText(`${sg.title} ${sg.text}`);
+      if (kw) out.push({ key: `sig:${sg.url}`, tier: "SIG", title: sg.title, reason: `${sg.source} · no CVE yet`, kw, url: sg.url });
+    }
+    return out;
+  }
+
+  // Mark everything current as seen without popping (first visit, or after a stack edit).
+  function seedAlerts() {
+    alerted = alerted || {};
+    for (const f of findings()) alerted[f.key] ||= Date.now();
+    save(KEY_ALERTED, alerted);
+  }
+
+  function checkAlerts() {
+    if (!feed) return;
+    if (alerted === null) {
+      seedAlerts();
+      toast({ tier: "INFO", title: "Watching your stack", reason: "New patch-now items will pop up here.", key: "info" });
+      return;
+    }
+    for (const i of feed.items) if (i.tier === "P2") alerted[`${i.id}:P2`] ||= Date.now();
+    const fresh = findings().filter((f) => !alerted[f.key]);
+    for (const f of fresh) alerted[f.key] = Date.now();
+    const cutoff = Date.now() - 45 * 864e5;
+    for (const [k, t] of Object.entries(alerted)) if (t < cutoff) delete alerted[k];
+    save(KEY_ALERTED, alerted);
+
+    fresh.slice(0, 2).forEach(toast);
+    if (fresh.length > 2) toast({ tier: "INFO", title: `+${fresh.length - 2} more new findings`, reason: "Open More to see them.", key: "more" });
+    fresh.forEach(notifyDesktop);
+    if (fresh.length && document.hidden) { hiddenNew.push(...fresh); flagTitle(); }
+  }
+
+  function showFinding(f) {
+    if (f.url) { window.open(f.url, "_blank", "noopener"); return; }
+    const el = document.querySelector(`.card[data-id="${f.id}"]`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.remove("flash");
+    void el.offsetWidth; // restart the animation
+    el.classList.add("flash");
+  }
+
+  function toast(f) {
+    const label = { P1: f.escalated ? "ESCALATED · PATCH NOW" : "NEW · PATCH NOW", SIG: "EARLY SIGNAL", INFO: "" }[f.tier];
+    const close = (e) => { e?.stopPropagation(); el.classList.add("out"); setTimeout(() => el.remove(), 250); };
+    const el = h("div", { class: `toast ${f.tier}`, role: "alert", onclick: () => { showFinding(f); if (f.tier !== "INFO") close(); } },
+      h("button", { type: "button", class: "x", "aria-label": "Dismiss", onclick: close }, "×"),
+      label ? h("div", { class: "toast-label" }, label, f.kw ? h("span", {}, ` · ${f.kw}`) : null) : null,
+      h("div", { class: "toast-title" }, f.title),
+      h("div", { class: "toast-reason" }, f.reason),
+    );
+    $("toasts").append(el);
+    if (f.tier === "INFO") setTimeout(close, 8000); // info fades; real findings stay until you act
+  }
+
+  function notifyDesktop(f) {
+    if (!load(KEY_NOTIFY, false) || !("Notification" in window) || Notification.permission !== "granted") return;
+    if (!document.hidden) return; // the on-page popup covers it
+    const n = new Notification(`${f.tier === "SIG" ? "Early signal" : f.tier}: ${f.title}`, { body: `${f.reason} · your stack: ${f.kw}`, tag: f.key });
+    n.onclick = () => { window.focus(); showFinding(f); n.close(); };
+  }
+
+  let titleTimer = null;
+  function flagTitle() {
+    if (titleTimer) return;
+    let on = false;
+    titleTimer = setInterval(() => {
+      on = !on;
+      document.title = on ? `⚠ ${hiddenNew.length} new · Radar` : baseTitle;
+    }, 1200);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !titleTimer) return;
+    clearInterval(titleTimer);
+    titleTimer = null;
+    hiddenNew.length = 0;
+    document.title = baseTitle;
+  });
+
+  function renderNotifyBtn() {
+    const btn = $("notify");
+    const on = load(KEY_NOTIFY, false) && "Notification" in window && Notification.permission === "granted";
+    btn.textContent = on ? "Desktop alerts: on" : "Desktop alerts: off";
+    btn.classList.toggle("on", on);
+  }
+  $("notify").addEventListener("click", async () => {
+    if (!("Notification" in window)) return;
+    if (load(KEY_NOTIFY, false) && Notification.permission === "granted") save(KEY_NOTIFY, false);
+    else save(KEY_NOTIFY, (await Notification.requestPermission()) === "granted");
+    renderNotifyBtn();
+  });
+  $("refresh").addEventListener("click", () => refresh(true));
+
+  // --- settings -------------------------------------------------------------
+  const dlg = $("settings");
+  $("open-settings").addEventListener("click", () => {
+    $("stack").value = stack.join("\n");
+    $("show-patched").checked = showPatched;
+    dlg.showModal();
+  });
+  $("save").addEventListener("click", () => {
+    stack = $("stack").value.split("\n").map((l) => l.trim().toLowerCase()).filter(Boolean);
+    showPatched = $("show-patched").checked;
+    save(KEY_STACK, stack);
+    save(KEY_SHOW_DONE, showPatched);
+    dlg.close();
+    render();
+    seedAlerts(); // a stack edit should not flood you with popups for old items
+  });
+  $("cancel").addEventListener("click", () => dlg.close());
+  $("clear-patched").addEventListener("click", () => {
+    patched = new Set();
+    save(KEY_DONE, []);
+    render();
+  });
+
+  // --- background: night sky that is also a network -------------------------
+  function sky() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const c = $("sky"), ctx = c.getContext("2d");
+    let w, hgt, stars, nodes, packets = [], dpr;
+
+    function init() {
+      dpr = Math.min(devicePixelRatio || 1, 2);
+      w = c.width = innerWidth * dpr;
+      hgt = c.height = innerHeight * dpr;
+      const area = innerWidth * innerHeight;
+      stars = Array.from({ length: Math.round(area / 2600) }, () => ({
+        x: Math.random() * w, y: Math.random() * hgt,
+        r: Math.random() * 1.1 * dpr + 0.2, a: Math.random() * 0.6 + 0.15, t: Math.random() * 6.28,
+      }));
+      nodes = Array.from({ length: Math.round(area / 26000) }, () => ({
+        x: Math.random() * w, y: Math.random() * hgt * 0.85,
+        vx: (Math.random() - 0.5) * 0.06 * dpr, vy: (Math.random() - 0.5) * 0.04 * dpr,
+      }));
+    }
+
+    const LINK = () => 150 * dpr;
+    function frame(t) {
+      ctx.clearRect(0, 0, w, hgt);
+      for (const st of stars) {
+        const a = st.a * (0.75 + 0.25 * Math.sin(t / 1400 + st.t));
+        ctx.fillStyle = `rgba(220,230,255,${a})`;
+        ctx.fillRect(st.x, st.y, st.r, st.r);
+      }
+      const L = LINK();
+      const links = [];
+      for (const n of nodes) {
+        n.x += n.vx; n.y += n.vy;
+        if (n.x < 0 || n.x > w) n.vx *= -1;
+        if (n.y < 0 || n.y > hgt) n.vy *= -1;
+      }
+      ctx.lineWidth = dpr * 0.6;
+      for (let a = 0; a < nodes.length; a++) {
+        for (let b = a + 1; b < nodes.length; b++) {
+          const dx = nodes[a].x - nodes[b].x, dy = nodes[a].y - nodes[b].y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < L) {
+            links.push([nodes[a], nodes[b]]);
+            ctx.strokeStyle = `rgba(110,231,255,${0.12 * (1 - dist / L)})`;
+            ctx.beginPath(); ctx.moveTo(nodes[a].x, nodes[a].y); ctx.lineTo(nodes[b].x, nodes[b].y); ctx.stroke();
+          }
+        }
+      }
+      for (const n of nodes) {
+        ctx.fillStyle = "rgba(150,235,255,0.55)";
+        ctx.beginPath(); ctx.arc(n.x, n.y, 1.4 * dpr, 0, 6.28); ctx.fill();
+      }
+      // occasional packet travelling along a link
+      if (links.length && Math.random() < 0.02 && packets.length < 4) {
+        const [a, b] = links[(Math.random() * links.length) | 0];
+        packets.push({ a, b, p: 0 });
+      }
+      packets = packets.filter((pk) => (pk.p += 0.008) < 1);
+      for (const pk of packets) {
+        const x = pk.a.x + (pk.b.x - pk.a.x) * pk.p, y = pk.a.y + (pk.b.y - pk.a.y) * pk.p;
+        ctx.fillStyle = "rgba(255,181,71,0.85)";
+        ctx.beginPath(); ctx.arc(x, y, 1.8 * dpr, 0, 6.28); ctx.fill();
+      }
+      if (!document.hidden) requestAnimationFrame(frame);
+    }
+    init();
+    addEventListener("resize", init);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) requestAnimationFrame(frame); });
+    requestAnimationFrame(frame);
+  }
+
+  // --- boot -----------------------------------------------------------------
+  tick();
+  drawMoon(new Date());
+  setInterval(tick, 1000);
+  renderNotifyBtn();
+  feed = load(KEY_FEED, null);
+  if (feed) render();
+  refresh();
+  setInterval(() => {
+    // cheap check: full rebuild once the feed is 15 min old, light rebuild after a sweep hit
+    if (sweepDirty && !building) { sweepDirty = false; refresh(true, true); } else refresh();
+  }, 60 * 1000);
+  // Stack sweep: one NVD keyword search every 20 s (NVD allows 5 per 30 s without a key).
+  setInterval(async () => {
+    if (building) return;
+    try { if (await window.RadarFeed.sweep(stack)) sweepDirty = true; } catch { /* NVD busy: try next tick */ }
+  }, 20 * 1000);
+  sky();
+})();
