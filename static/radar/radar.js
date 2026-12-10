@@ -528,6 +528,43 @@
     d.scrollTop = 0;
   }
 
+  // CVSS vector parts, explained in plain language on hover (CVSS 3.x and 4.0).
+  const CIA = (verb) => ({ H: `High: attacker can ${verb} all data`, L: `Low: attacker can ${verb} some data`, N: "None" });
+  const CVSS_PARTS = {
+    AV: ["Attack Vector", { N: "Network: exploitable remotely over the network", A: "Adjacent: attacker must be on the same local network", L: "Local: needs local access, or a user opening a file", P: "Physical: needs hands on the device" }],
+    AC: ["Attack Complexity", { L: "Low: works reliably, no special conditions", H: "High: only works under conditions the attacker can't control" }],
+    AT: ["Attack Requirements", { N: "None: no special setup on the target", P: "Present: the target must be in a specific state or setup" }],
+    PR: ["Privileges Required", { N: "None: no login needed", L: "Low: needs a basic user account", H: "High: needs admin-level access" }],
+    UI: ["User Interaction", { N: "None: nobody has to click anything", R: "Required: a user must act (open a file, click a link)", P: "Passive: a user only has to do something normal, like view a page", A: "Active: a user must deliberately do something" }],
+    S: ["Scope", { U: "Unchanged: impact stays inside the vulnerable component", C: "Changed: can reach beyond it, such as from an app into the host" }],
+    C: ["Confidentiality", CIA("read")],
+    I: ["Integrity", CIA("change")],
+    A: ["Availability", { H: "High: attacker can take it down completely", L: "Low: attacker can degrade it", N: "None" }],
+    VC: ["Confidentiality (this system)", CIA("read")],
+    VI: ["Integrity (this system)", CIA("change")],
+    VA: ["Availability (this system)", { H: "High: can take it down completely", L: "Low: can degrade it", N: "None" }],
+    SC: ["Confidentiality (other systems)", CIA("read")],
+    SI: ["Integrity (other systems)", CIA("change")],
+    SA: ["Availability (other systems)", { H: "High: can take them down", L: "Low: can degrade them", N: "None" }],
+    E: ["Exploit Maturity", { X: "Not defined", U: "Unproven / unreported: no known exploit code", P: "Proof of concept: demo exploit code exists", F: "Functional: working exploit code exists", H: "High: reliable exploit widely available", A: "Attacked: exploitation reported in the wild" }],
+    RL: ["Remediation Level", { X: "Not defined", O: "Official fix: the vendor has released a patch", T: "Temporary fix: an interim hotfix exists", W: "Workaround: an unofficial mitigation exists", U: "Unavailable: no fix yet" }],
+    RC: ["Report Confidence", { X: "Not defined", U: "Unknown: reports conflict", R: "Reasonable: details are credible but not fully confirmed", C: "Confirmed: the vendor acknowledges the bug" }],
+  };
+  function severity(i) {
+    if (i.cvss == null) return "not scored yet";
+    const out = [h("span", { class: "tip", title: `CVSS ${i.vector?.match(/^CVSS:([\d.]+)/)?.[1] || ""} score from the CVE's publisher, usually the vendor. 9.0+ is critical.` }, `CVSS ${i.cvss.toFixed(1)}`)];
+    if (!i.vector) return out;
+    out.push(" · ");
+    i.vector.replace(/^CVSS:[\d.]+\//, "").split("/").forEach((part, k) => {
+      const [m, v] = part.split(":");
+      const def = CVSS_PARTS[m];
+      const tip = def ? `${def[0]}: ${def[1][v] || v}` : part;
+      if (k) out.push("/");
+      out.push(h("span", { class: "tip", title: tip }, part));
+    });
+    return out;
+  }
+
   // Long descriptions show their first ~300 characters and a Read more button.
   const SUMMARY_SHORT = 300;
   function summaryBlock(text) {
@@ -547,7 +584,7 @@
       ["Affects", vendorProduct(i) || "not stated yet"],
       ["Impact", impact(i) || "see description"],
       ["Exploited", exploitLine(i)],
-      ["Severity", i.cvss != null ? `CVSS ${i.cvss.toFixed(1)}${i.vector ? ` · ${i.vector.replace(/^CVSS:[\d.]+\//, "")}` : ""}` : "not scored yet"],
+      ["Severity", severity(i)],
       ["EPSS", i.epss != null ? `${i.epss < 0.01 ? "<1" : Math.round(i.epss * 100)}% chance of exploitation in the next 30 days` : "not scored yet"],
       ["Published", fmtDate(i.published)],
     ];

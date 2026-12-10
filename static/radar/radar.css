@@ -362,3 +362,5 @@ a.ghost.btn { border: 1px solid var(--line); color: var(--ink); }
 .lines li:hover, .rows li.has-detail:hover { background: rgba(242, 193, 78, 0.06); }
 .link-btn { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: #f2c14e; cursor: pointer; }
 .link-btn:hover { text-decoration: underline; }
+.facts .tip { text-decoration: underline dotted rgba(242, 193, 78, 0.55); text-underline-offset: 0.2em; }
+.facts .tip:hover { color: #f2c14e; }
