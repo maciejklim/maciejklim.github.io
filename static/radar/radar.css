@@ -376,3 +376,6 @@ a.ghost.btn { border: 1px solid var(--line); color: var(--ink); }
 .hc-grid dt { color: var(--ink-3); }
 .hc-grid dd { margin: 0; }
 .hc-grid b { color: var(--ink); font-weight: 600; }
+.hc-scores { padding-bottom: 0.45rem; margin-bottom: 0.45rem; border-bottom: 1px solid var(--line); }
+.hc-grid b { letter-spacing: 0.02em; }
+.hc-why { color: var(--ink-3); }

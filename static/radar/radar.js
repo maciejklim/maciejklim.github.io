@@ -552,19 +552,45 @@
   };
   // One hover card for the whole Severity row, NVD style: score, rating, then every
   // vector part with its full name and a plain-language meaning.
+  // CVSS 3.x subscores, computed from the vector the same way NVD does.
+  function subscores(vec) {
+    if (!/^CVSS:3/.test(vec || "")) return null;
+    const m = Object.fromEntries(vec.split("/").slice(1).map((p) => p.split(":")));
+    const changed = m.S === "C";
+    const W = {
+      AV: { N: 0.85, A: 0.62, L: 0.55, P: 0.2 }, AC: { L: 0.77, H: 0.44 },
+      PR: { N: 0.85, L: changed ? 0.68 : 0.62, H: changed ? 0.5 : 0.27 }, UI: { N: 0.85, R: 0.62 },
+      CIA: { H: 0.56, L: 0.22, N: 0 },
+    };
+    const w = (k, t = k) => W[t][m[k]];
+    if ([w("AV"), w("AC"), w("PR"), w("UI"), w("C", "CIA"), w("I", "CIA"), w("A", "CIA")].some((x) => x == null)) return null;
+    const iss = 1 - (1 - w("C", "CIA")) * (1 - w("I", "CIA")) * (1 - w("A", "CIA"));
+    const impact = changed ? 7.52 * (iss - 0.029) - 3.25 * Math.pow(iss - 0.02, 15) : 6.42 * iss;
+    const expl = 8.22 * w("AV") * w("AC") * w("PR") * w("UI");
+    const up = (x) => Math.ceil(Math.round(x * 100000) / 10000) / 10;
+    return { impact: Math.max(0, up(impact)), expl: up(expl) };
+  }
   const rating = (x) => (x >= 9 ? "Critical" : x >= 7 ? "High" : x >= 4 ? "Medium" : x > 0 ? "Low" : "None");
   function severity(i) {
     if (i.cvss == null) return "not scored yet";
     const ver = i.vector?.match(/^CVSS:([\d.]+)/)?.[1];
     const parts = i.vector ? i.vector.replace(/^CVSS:[\d.]+\//, "").split("/") : [];
     const card = h("div", { class: "hovercard", role: "tooltip" },
-      h("div", { class: "hc-head" }, `CVSS ${ver || ""} · ${i.cvss.toFixed(1)} ${rating(i.cvss)}`),
+      h("div", { class: "hc-head" }, `CVSS ${ver || ""} severity and metrics`),
       h("div", { class: "hc-sub" }, "Scored by the CVE's publisher, usually the vendor."),
+      (() => {
+        const sub = subscores(i.vector);
+        const rows = [["Base score", `${i.cvss.toFixed(1)} ${rating(i.cvss).toUpperCase()}`]];
+        if (sub) rows.push(["Impact score", `${sub.impact.toFixed(1)}`, "how much damage, 0–6"], ["Exploitability score", `${sub.expl.toFixed(1)}`, "how easy to attack, 0–3.9"]);
+        return h("dl", { class: "hc-grid hc-scores" }, ...rows.flatMap(([k, v, why]) =>
+          [h("dt", {}, k), h("dd", {}, h("b", {}, v), why ? h("span", { class: "hc-why" }, ` · ${why}`) : "")]));
+      })(),
       parts.length ? h("dl", { class: "hc-grid" }, ...parts.flatMap((part) => {
         const [m, v] = part.split(":");
         const def = CVSS_PARTS[m];
         const [val, ...why] = (def?.[1][v] || v).split(": ");
-        return [h("dt", {}, def ? `${def[0]} (${m})` : m), h("dd", {}, h("b", {}, val), why.length ? ` · ${why.join(": ")}` : "")];
+        return [h("dt", {}, def ? `${def[0]} (${m})` : m),
+          h("dd", {}, h("b", {}, val.toUpperCase()), why.length ? h("span", { class: "hc-why" }, ` · ${why.join(": ")}`) : "")];
       })) : null);
     const row = h("span", { class: "sev" }, `CVSS ${i.cvss.toFixed(1)}`, parts.length ? ` · ${parts.join("/")}` : "");
     const show = () => {
