@@ -349,6 +349,7 @@
   }
 
   function renderMore() {
+    $("m-now-wrap").hidden = $("m-out-wrap").hidden = false; // a search may have hidden them
     $("m-now").replaceChildren(...[...view.now, ...view.week].map(row));
     $("m-sig-wrap").hidden = !view.sigs.length;
     $("m-sig").replaceChildren(...view.sigs.map(([sg, kw]) => h("li", {},
@@ -359,10 +360,56 @@
     $("m-out-h").textContent = `Outside your stack (${view.outside.length})`;
     $("m-out").replaceChildren(...view.outside.map(row));
   }
-  const openMore = () => { renderMore(); $("more").showModal(); };
-  $("open-more").addEventListener("click", openMore);
-  $("overflow").addEventListener("click", openMore);
-  $("overflow-minor").addEventListener("click", openMore);
+  // --- search: every CVE in the feed, in or out of your stack, any tier ---
+  const searchText = (i) => [i.id, i.nickname, i.title, i.vendor, i.product, ...(i.products || []),
+    i.summary, impact(i), ...i.news.map((n) => n.title)].filter(Boolean).join(" ").toLowerCase();
+  function runSearch() {
+    const q = $("m-q").value.trim().toLowerCase();
+    const on = !!q && !!feed;
+    $("m-res-wrap").hidden = !on;
+    for (const id of ["m-now-wrap", "m-sig-wrap", "m-later-wrap", "m-out-wrap"]) {
+      if (on) $(id).hidden = true;
+    }
+    if (!on) { renderMore(); return; }
+    const terms = q.split(/\s+/);
+    const hits = feed.items.filter((i) => { const t = searchText(i); return terms.every((w) => t.includes(w)); })
+      .sort((a, b) => b.score - a.score);
+    // News of attacks that don't name a CVE yet (early signals) are searchable too.
+    const sigs = (feed.signals || []).filter((sg) => {
+      const t = `${sg.title} ${sg.text || ""} ${sg.source}`.toLowerCase();
+      return terms.every((w) => t.includes(w));
+    });
+    $("m-res-h").textContent = `Results (${hits.length + sigs.length})`;
+    $("m-res").replaceChildren(
+      ...sigs.map((sg) => h("li", { class: "sig" },
+        h("a", { href: sg.url, target: "_blank", rel: "noopener" }, `⚡ ${sg.title}`),
+        h("span", { class: "v" }, `news, no CVE yet · ${sg.source} · ${ago(sg.date)}`))),
+      ...hits.slice(0, 200).map(row),
+      ...(hits.length + sigs.length ? [] : [h("li", { class: "empty" }, `Nothing in the feed matches “${$("m-q").value.trim()}”.`)]));
+  }
+  $("m-q").addEventListener("input", runSearch);
+  $("m-q").addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && $("m-q").value) { e.preventDefault(); $("m-q").value = ""; runSearch(); }
+  });
+
+  const openMore = (query) => {
+    $("m-q").value = typeof query === "string" ? query : "";
+    renderMore();
+    runSearch();
+    if (!$("more").open) $("more").showModal();
+    if (typeof query === "string") { $("m-q").focus(); $("m-q").select(); }
+  };
+  $("open-search").addEventListener("click", () => openMore(""));
+  // "/" opens search from anywhere on the page, like most sites.
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) return;
+    e.preventDefault();
+    openMore("");
+  });
+  $("open-more").addEventListener("click", () => openMore());
+  $("overflow").addEventListener("click", () => openMore());
+  $("overflow-minor").addEventListener("click", () => openMore());
   $("close-more").addEventListener("click", () => $("more").close());
 
   function renderStatus() {
@@ -459,8 +506,8 @@
 
   function showFinding(f) {
     if (f.url) { window.open(f.url, "_blank", "noopener"); return; }
-    const el = document.querySelector(`.card[data-id="${f.id}"]`);
-    if (!el) return;
+    const el = document.querySelector(`.card[data-id="${f.id}"]:not([hidden]), .lines li[data-id="${f.id}"]:not([hidden])`);
+    if (!el) { openMore(f.id); return; } // not on screen: show it in search
     el.scrollIntoView({ behavior: "smooth", block: "center" });
     el.classList.remove("flash");
     void el.offsetWidth; // restart the animation
