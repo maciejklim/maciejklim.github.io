@@ -276,7 +276,10 @@
     const min = Math.round((Date.now() - new Date(iso)) / 6e4);
     if (min < 60) return `${min}m ago`;
     if (min < 2880) return `${Math.round(min / 60)}h ago`;
-    return `${Math.round(min / 1440)}d ago`;
+    const days = Math.round(min / 1440);
+    if (days < 60) return `${days}d ago`;
+    if (days < 730) return `${Math.round(days / 30.4)} months ago`;
+    return `${Math.round(days / 365.25)} years ago`;
   };
   // NIST NVD page when NVD has the CVE (found via NVD, or published 24h+ ago, since NVD
   // imports new CVEs within hours); otherwise the CVE.org record.
@@ -467,7 +470,8 @@
     for (const id of ["m-now-wrap", "m-sig-wrap", "m-later-wrap", "m-out-wrap"]) {
       if (on) $(id).hidden = true;
     }
-    if (!on) { renderMore(); return; }
+    if (!on) { $("m-glob-wrap").hidden = true; clearTimeout(globTimer); globSeq++; renderMore(); return; }
+    scheduleGlobal($("m-q").value.trim());
     const terms = q.split(/\s+/);
     const hits = feed.items.filter((i) => { const t = searchText(i); return terms.every((w) => t.includes(w)); })
       .sort((a, b) => b.score - a.score);
@@ -476,17 +480,54 @@
       const t = `${sg.title} ${sg.text || ""} ${sg.source}`.toLowerCase();
       return terms.every((w) => t.includes(w));
     });
-    $("m-res-h").textContent = `Results (${hits.length + sigs.length})`;
+    $("m-res-h").replaceChildren(`On your radar (${hits.length + sigs.length})`);
     $("m-res").replaceChildren(
       ...sigs.map((sg) => h("li", { class: "sig" },
         h("a", { href: sg.url, target: "_blank", rel: "noopener" }, `⚡ ${sg.title}`),
         h("span", { class: "v" }, `news, no CVE yet · ${sg.source} · ${ago(sg.date)}`))),
       ...hits.slice(0, 200).map(row),
-      ...(hits.length + sigs.length ? [] : [h("li", { class: "empty" }, `Nothing in the feed matches “${$("m-q").value.trim()}”.`)]));
+      ...(hits.length + sigs.length ? [] : [h("li", { class: "empty" }, `Nothing on your radar matches “${$("m-q").value.trim()}”.`)]));
+  }
+
+  // Global search on NVD, below the local results. Runs once typing pauses (or on
+  // Enter), at most two NVD requests per search, and holds off the stack sweep for a
+  // moment so the two together stay inside NVD's 5-requests-per-30-seconds limit.
+  let globTimer = 0, globSeq = 0, lastNvdSearch = 0;
+  const globCache = new Map(), globalHits = new Map();
+  function scheduleGlobal(q, now = false) {
+    clearTimeout(globTimer);
+    const wrap = $("m-glob-wrap");
+    if (q.length < 3) { wrap.hidden = true; globSeq++; return; }
+    wrap.hidden = false;
+    if (globCache.has(q)) { showGlobal(q, globCache.get(q)); return; }
+    globNote("Searching every CVE on NVD…");
+    $("m-glob").replaceChildren();
+    globTimer = setTimeout(() => runGlobal(q), now ? 0 : 900);
+  }
+  async function runGlobal(q) {
+    const seq = ++globSeq;
+    lastNvdSearch = Date.now();
+    try {
+      const res = await window.RadarFeed.lookup(q);
+      globCache.set(q, res);
+      if (seq === globSeq) showGlobal(q, res);
+    } catch {
+      if (seq === globSeq) globNote("NVD is busy right now. Press Enter to try again in a few seconds.");
+    }
+  }
+  const globNote = (t) => $("m-glob-h").replaceChildren("All CVEs on NVD ", h("span", { class: "hint" }, t));
+  function showGlobal(q, { total, items }) {
+    for (const i of items) globalHits.set(i.id, i);
+    const mine = new Map((feed?.items || []).map((i) => [i.id, i]));
+    globNote(!total ? "no matches"
+      : total > items.length ? `${total.toLocaleString()} matches, newest ${items.length} shown` : `${total} ${total === 1 ? "match" : "matches"}`);
+    $("m-glob").replaceChildren(...items.map((i) => row(mine.get(i.id) || i)),
+      ...(total ? [] : [h("li", { class: "empty" }, `No CVE on NVD mentions “${q}”.`)]));
   }
   $("m-q").addEventListener("input", runSearch);
   $("m-q").addEventListener("keydown", (e) => {
     if (e.key === "Escape" && $("m-q").value) { e.preventDefault(); $("m-q").value = ""; runSearch(); }
+    if (e.key === "Enter") { e.preventDefault(); globCache.delete($("m-q").value.trim()); scheduleGlobal($("m-q").value.trim(), true); }
   });
 
   const openMore = (query) => {
@@ -816,7 +857,7 @@
   document.addEventListener("click", (e) => {
     const el = e.target.closest(".card[data-id], .lines li[data-id], .rows li[data-id]");
     if (!el || e.target.closest("a, button") || String(getSelection()).trim()) return;
-    const i = feed?.items.find((x) => x.id === el.dataset.id);
+    const i = feed?.items.find((x) => x.id === el.dataset.id) || globalHits.get(el.dataset.id);
     if (i) showDetail(i);
   });
 
@@ -1127,12 +1168,18 @@
     if (!final) return;
     const id = wanted;
     wanted = "";
+    lastNvdSearch = Date.now();
+    window.RadarFeed.lookup(id)
+      .then((res) => { if (res.items[0]) { globalHits.set(id, res.items[0]); showDetail(res.items[0]); } else notOnRadar(id); })
+      .catch(() => notOnRadar(id));
+  }
+  function notOnRadar(id) {
     openDetail(null,
       h("div", { class: "detail-head" }, h("div", {},
         h("div", { class: "tier-label" }, "SHARED LINK"),
         h("h2", {}, id))),
       h("p", { class: "detail-summary" },
-        "This CVE isn't on your radar right now. It may be outside your stack or no longer recent."),
+        "NVD couldn't be reached, or has no record of this CVE yet."),
       h("div", { class: "detail-actions" },
         ext(`https://nvd.nist.gov/vuln/detail/${id}`, "CVE details ↗", "btn")));
   }
@@ -1152,7 +1199,7 @@
   }, 60 * 1000);
   // Stack sweep: one NVD keyword search every 20 s (NVD allows 5 per 30 s without a key).
   setInterval(async () => {
-    if (building) return;
+    if (building || Date.now() - lastNvdSearch < 15000) return; // a search just used NVD
     try { if (await window.RadarFeed.sweep(stack)) sweepDirty = true; } catch { /* NVD busy: try next tick */ }
   }, 20 * 1000);
   sky();

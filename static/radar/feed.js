@@ -456,6 +456,70 @@ window.RadarFeed = (() => {
 
   // --- build ------------------------------------------------------------------
   // light = reuse KEV/NVD/news fetched in the last 15 min (used after a sweep hit).
+  // --- global search: every CVE on NVD -------------------------------------------
+  // One CVE ID: that record. Words: NVD's keyword search (all words, in the
+  // description), newest 20. NVD lists oldest first, so a big result set takes a
+  // second request for its last page. Two requests at most per search.
+  const NVD_TAGS = ["Vendor Advisory", "Release Notes", "Patch", "Mitigation"];
+  function fromNvd(c) {
+    const en = (c.descriptions || []).find((d) => d.lang === "en")?.value || "";
+    const all = Object.values(c.metrics || {}).flat();
+    let cvss = null, vector = null;
+    for (const m of all) {
+      const s = m.cvssData?.baseScore;
+      if (typeof s === "number" && (cvss == null || s > cvss)) { cvss = s; vector = m.cvssData.vectorString || vector; }
+    }
+    // Vendor and product from the affected-platform list (cpe:2.3:a:vendor:product:...).
+    // Big CVEs list hundreds of downstream products (Log4Shell: Siemens firmware first),
+    // so prefer the platform the description itself names.
+    const plain = (x) => x.replace(/\\/g, "").replace(/_/g, " ");
+    const pairs = (c.configurations || []).flatMap((g) => g.nodes || []).flatMap((n) => n.cpeMatch || [])
+      .map((m) => m.criteria.split(":").slice(3, 5).map(plain)).filter(([a, b]) => a && a !== "*" && b && b !== "*");
+    const low = en.toLowerCase();
+    const [v = "", p = ""] = pairs.find(([a, b]) => low.includes(a.toLowerCase()) && low.includes(b.toLowerCase()))
+      || pairs.find(([, b]) => low.includes(b.toLowerCase())) || pairs.find(([a]) => low.includes(a.toLowerCase())) || pairs[0] || [];
+    const nice = (x) => x.replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+    const vendor = v && v !== "*" ? nice(v) : "", product = p && p !== "*" ? nice(p) : "";
+    const refs = c.references || [];
+    const fix = NVD_TAGS.map((t) => refs.find((r) => /^https:\/\//.test(r.url) && (r.tags || []).includes(t))).find(Boolean)?.url
+      || bestFix(refs.map((r) => ({ url: r.url })), vendor);
+    const r = { vendor, product, summary: en };
+    const item = {
+      id: c.id.toUpperCase(), nickname: null,
+      title: shortTitle(c.cisaVulnerabilityName) || synthTitle(r) || clip(en.split(/(?<=\.)\s/)[0], 90) || c.id,
+      vendor, product, products: product ? [product] : [],
+      summary: clip(en, 2400), cvss, vector, fix: fix || null,
+      epss: null, ssvc: null,
+      kev: c.cisaExploitAdd ? { added: c.cisaExploitAdd, due: c.cisaActionDue, action: clip(c.cisaRequiredAction, 200) } : null,
+      news: [], first_attack: null, published: c.published ? `${c.published}Z`.replace(/ZZ$/, "Z") : null,
+      nvd: true, global: true,
+    };
+    return item;
+  }
+
+  async function lookup(query) {
+    const q = query.trim();
+    const id = q.match(/^CVE-\d{4}-\d{4,7}$/i)?.[0];
+    let total = 0, cves;
+    if (id) {
+      cves = await nvd(`cveId=${id.toUpperCase()}`);
+      total = cves.length;
+    } else {
+      const base = `${NVD}?keywordSearch=${encodeURIComponent(q)}&noRejected&resultsPerPage=20`;
+      let d = await get(base, "json", 40000);
+      total = d.totalResults || 0;
+      if (total > 20) d = await get(`${base}&startIndex=${total - 20}`, "json", 40000);
+      cves = (d.vulnerabilities || []).map((v) => v.cve);
+    }
+    const items = cves.map(fromNvd).sort((a, b) => ((a.published || "") < (b.published || "") ? 1 : -1));
+    try {
+      const ep = await fetchEpss(items.map((i) => i.id));
+      for (const i of items) i.epss = ep[i.id]?.epss ?? null;
+    } catch { /* EPSS is a nice-to-have */ }
+    for (const i of items) { i.exploitation = exploitation(i); i.tier = tier(i); i.score = score(i); }
+    return { total, items };
+  }
+
   async function build(prev, { light = false } = {}) {
     const errors = [];
     const guard = (label, p, fallback) => p.catch((e) => { errors.push(`${label}: ${e.message}`); return fallback; });
@@ -550,5 +614,5 @@ window.RadarFeed = (() => {
     return { generated: now, errors, items, signals: unlinkedSignals.slice(0, 40) };
   }
 
-  return { build, sweep };
+  return { build, sweep, lookup };
 })();
