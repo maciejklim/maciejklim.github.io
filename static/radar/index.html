@@ -9,7 +9,7 @@
         content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://services.nvd.nist.gov https://cveawg.mitre.org https://api.first.org https://cvefeed.io https://hn.algolia.com https://api.rss2json.com; base-uri 'none'; form-action 'none'">
   <title>Radar</title>
   <link rel="icon" href="/favicon-32x32.png">
-  <link rel="stylesheet" href="radar.css?v=5">
+  <link rel="stylesheet" href="radar.css?v=10">
 </head>
 <body>
   <canvas id="sky" aria-hidden="true"></canvas>
@@ -41,7 +41,8 @@
   <footer>
     <span class="foot-left">
       <span id="status">loading feed from sources…</span>
-      <span class="sources" title="News: cvefeed.io, Hacker News, The Hacker News, BleepingComputer, Dark Reading, SecurityWeek, The Register, Help Net Security, Krebs on Security">Sources: NVD + CISA KEV · CVE.org (CNA, CISA ADP) · FIRST EPSS · 9 security news feeds</span>
+      <span class="legend"><b>Score</b> our patch urgency, 0–100 · <b>CVSS</b> the CVE's severity score, 0–10 (9+ is critical) · <b>EPSS</b> predicted chance attackers exploit it in the next 30 days · <b>Exploited</b> CISA confirms attackers are using it · <b>Outlets</b> news sites covering it</span>
+      <span class="sources" title="News: cvefeed.io, Hacker News, The Hacker News, BleepingComputer, Dark Reading, SecurityWeek, The Register, Help Net Security, Krebs on Security">Sources: NVD · CISA · CVE.org · 9 security news feeds</span>
     </span>
     <span class="foot-btns">
       <button id="open-more" type="button" class="ghost">More</button>
@@ -78,7 +79,7 @@
     </div>
   </dialog>
 
-  <script src="feed.js?v=3"></script>
-  <script src="radar.js?v=3"></script>
+  <script src="feed.js?v=10"></script>
+  <script src="radar.js?v=10"></script>
 </body>
 </html>

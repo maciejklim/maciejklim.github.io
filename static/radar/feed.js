@@ -147,6 +147,18 @@ window.RadarFeed = (() => {
     return best;
   }
 
+  // Attack vector string from the highest-scored CVSS metric, e.g. "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/..."
+  function bestVector(metrics) {
+    let best = null, top = -1;
+    for (const m of metrics || []) {
+      for (const k of ["cvssV4_0", "cvssV3_1", "cvssV3_0"]) {
+        const d = m[k];
+        if (d?.vectorString && (d.baseScore ?? 0) > top) { top = d.baseScore ?? 0; best = d.vectorString; }
+      }
+    }
+    return best;
+  }
+
   function parseRecord(rec) {
     const c = rec?.containers || {};
     const cna = c.cna || {};
@@ -155,12 +167,14 @@ window.RadarFeed = (() => {
       title: cna.title,
       summary: (cna.descriptions || []).find((d) => (d.lang || "en").startsWith("en"))?.value,
       cvss: bestCvss(cna.metrics),
+      vector: bestVector(cna.metrics),
       published: rec?.cveMetadata?.datePublished,
       vendor: aff[0]?.vendor, product: aff[0]?.product,
       products: [...new Set(aff.map((a) => a.product).filter(Boolean))].slice(0, 6),
     };
     for (const adp of c.adp || []) {
       if (out.cvss == null) out.cvss = bestCvss(adp.metrics);
+      if (!out.vector) out.vector = bestVector(adp.metrics);
       for (const m of adp.metrics || []) {
         if (m.other?.type === "ssvc") {
           const o = Object.assign({}, ...(m.other.content?.options || []));
@@ -173,14 +187,15 @@ window.RadarFeed = (() => {
   }
 
   async function fetchRecords(ids) {
-    const cache = store.get("radar.records", {});
+    localStorage.removeItem("radar.records"); // pre-vector cache
+    const cache = store.get("radar.records.v2", {});
     const now = Date.now();
     const todo = ids.filter((id) => !(cache[id] && now - cache[id].at < RECORD_TTL));
     const got = await pool(todo, 8, (id) => get(CVE_ORG + id).then(parseRecord));
     todo.forEach((id, k) => { if (got[k]) cache[id] = { at: now, r: got[k] }; });
     const keep = new Set(ids);
     for (const id of Object.keys(cache)) if (!keep.has(id)) delete cache[id];
-    store.set("radar.records", cache);
+    store.set("radar.records.v2", cache);
     return Object.fromEntries(ids.map((id) => [id, cache[id]?.r || {}]));
   }
 
@@ -347,6 +362,7 @@ window.RadarFeed = (() => {
         vendor: r.vendor || "", product: r.product || "", products: r.products || [],
         summary: r.summary || "",
         cvss: r.cvss ?? null,
+        vector: r.vector || null,
         epss: epss[id]?.epss ?? null,
         ssvc: r.ssvc || null,
         kev: k ? { added: k.added, due: k.due, action: k.action } : null,

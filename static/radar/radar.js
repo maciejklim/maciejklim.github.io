@@ -144,16 +144,15 @@
   // Tags: the few facts that decide urgency. Order matters: most decisive first.
   function tags(i, max = 6) {
     const out = [];
-    if (Date.now() - new Date(i.first_seen) < 864e5) out.push(["new", "NEW"]);
-    if (i.kev) out.push(["bad", `KEV · due ${i.kev.due.slice(5)}`]);
-    else if (i.exploitation === "confirmed") out.push(["bad", "Exploited"]);
-    else if (i.exploitation === "reported") out.push(["bad", "Exploitation reported"]);
-    else if (i.exploitation === "poc") out.push(["warn", "Public PoC"]);
-    if (i.cvss != null) out.push([i.cvss >= 9 ? "warn" : "", `CVSS ${i.cvss.toFixed(1)}`]);
-    if (i.epss != null && i.epss >= 0.01) out.push(["", `EPSS ${Math.round(i.epss * 100)}%`]);
     const n = new Set(i.news.map((x) => x.source)).size;
-    if (n) out.push(["", `${n} outlet${n > 1 ? "s" : ""}`]);
-    return out.slice(0, max).map(([c, t]) => h("span", { class: `tag ${c}` }, t));
+    if (Date.now() - new Date(i.first_seen) < 864e5) out.push(["new", "NEW", "First seen in the last 24 hours."]);
+    if (i.exploitation === "confirmed") out.push(["bad", "Exploited", i.kev ? `CISA confirms attackers are using it. Patch by ${i.kev.due}.` : "CISA confirms attackers are using it."]);
+    else if (i.exploitation === "reported") out.push(["bad", "Exploitation reported", "News reports say attackers are using it. Not yet confirmed by CISA."]);
+    else if (i.exploitation === "poc") out.push(["warn", "Public PoC", "Public proof-of-concept exploit code exists."]);
+    if (i.cvss != null) out.push([i.cvss >= 9 ? "warn" : "", `CVSS ${i.cvss.toFixed(1)}`, "Severity score from 0 to 10. 9+ is critical."]);
+    if (i.epss != null && i.epss >= 0.01) out.push(["", `EPSS ${Math.round(i.epss * 100)}%`, "Predicted chance attackers exploit it in the next 30 days."]);
+    if (n) out.push(["", `${n} outlet${n > 1 ? "s" : ""}`, `Covered by ${n} news site${n > 1 ? "s" : ""}: ${[...new Set(i.news.map((x) => x.source))].join(", ")}.`]);
+    return out.slice(0, max).map(([c, t, tip]) => h("span", { class: `tag ${c}`, title: tip }, t));
   }
 
   // "Microsoft .NET Framework Code Injection" -> ".NET Framework Code Injection"
@@ -164,7 +163,49 @@
     return t;
   }
   const headline = (i) => i.nickname || stripVendor(i);
-  const subtext = (i) => (i.nickname ? stripVendor(i) : vendorProduct(i));
+
+  // What an attacker gets, in plain words, from the title, description and headlines.
+  const IMPACTS = [
+    [/remote code execution|\brce\b|code injection|command injection|arbitrary code|deserializ/i, "remote code execution"],
+    [/auth(entication)? bypass|missing authori[sz]ation|incorrect authori[sz]ation|improper authentication/i, "auth bypass"],
+    [/privilege|elevation/i, "privilege escalation"],
+    [/sql injection/i, "SQL injection"],
+    [/path traversal|directory traversal|file (write|upload)/i, "file access"],
+    [/cross[- ]site scripting|\bxss\b/i, "cross-site scripting"],
+    [/spoofing/i, "spoofing"],
+    [/information disclosure|leak|exposure of sensitive/i, "information disclosure"],
+    [/denial of service|\bdos\b/i, "denial of service"],
+  ];
+  function impact(i) {
+    // The bug's own title wins, then its description, then headlines (which can mention other bugs).
+    const first = (t) => IMPACTS.find(([re]) => re.test(t || ""))?.[1];
+    const what = first(i.title) || first(i.summary) || first(i.news.map((n) => n.title).join(" "));
+    // CVSS vector: network-reachable, no privileges, no user interaction.
+    const unauth = /AV:N/.test(i.vector || "") && /PR:N/.test(i.vector || "") && /UI:N/.test(i.vector || "");
+    if (!what) return unauth ? "Unauthenticated, remote" : "";
+    const phrase = unauth ? `Unauthenticated ${what}` : what;
+    return phrase[0].toUpperCase() + phrase.slice(1);
+  }
+
+  // Stack apps the headlines and description say are hit, e.g. IIS, SharePoint, Exchange
+  // for NemesIIS, where the CVE record only names .NET Framework.
+  function hits(i) {
+    const own = `${headline(i)} ${vendorProduct(i)}`.toLowerCase();
+    const text = [i.summary, ...i.news.map((n) => n.title)].join(" | ");
+    const found = new Map();
+    for (const m of matchers) {
+      const r = m.re.exec(text);
+      if (!r || m.re.test(own)) continue; // already named in the title or product
+      const name = text.substr(r.index + r[1].length, m.kw.length);
+      if (![...found.keys()].some((k) => k.includes(m.kw) || m.kw.includes(k))) found.set(m.kw, name);
+    }
+    return [...found.values()].slice(0, 4);
+  }
+
+  function subtext(i) {
+    const h = hits(i);
+    return [impact(i), vendorProduct(i), h.length ? `hits ${h.join(", ")}` : ""].filter(Boolean).join(" · ");
+  }
 
   function markPatched(id) {
     patched.has(id) ? patched.delete(id) : patched.add(id);
@@ -172,11 +213,21 @@
     render();
   }
 
+  // Score ring: filled to the score, colored by band.
+  const scoreColor = (s) => (s >= 90 ? "#ff3b4f" : s >= 75 ? "#ff7a45" : s >= 55 ? "#ffb547" : "#7d8aa6");
+  function ring(score, size) {
+    const el = h("span", { class: `ring ${size}`, title: `Patch urgency ${score} of 100` }, h("b", {}, score));
+    el.style.setProperty("--s", score);
+    el.style.setProperty("--c", scoreColor(score));
+    return el;
+  }
+
   function card(i) {
     return h("article", { class: `card ${i.tier}`, "data-id": i.id },
       h("h3", { title: i.title }, headline(i)),
       h("div", { class: "side" },
-        h("span", { class: "tier-label" }, h("b", {}, i.score), i.tier === "P1" ? "PATCH NOW" : "THIS WEEK"),
+        ring(i.score, "lg"),
+        h("span", { class: "tier-label" }, i.tier === "P1" ? "PATCH NOW" : "THIS WEEK"),
         h("button", { type: "button", class: "ghost done-btn", title: "Mark patched", onclick: () => markPatched(i.id) },
           patched.has(i.id) ? "Undo" : "Patched ✓"),
       ),
@@ -188,9 +239,13 @@
 
   function line(i) {
     return h("li", { class: i.tier, "data-id": i.id, title: i.title },
-      h("span", { class: "s" }, i.score),
-      h("span", { class: "t" }, headline(i), h("small", {}, i.nickname ? stripVendor(i) : i.id)),
-      h("span", { class: "tags" }, tags(i, 2)),
+      ring(i.score, "sm"),
+      h("div", { class: "t" },
+        h("div", { class: "lt" }, headline(i)),
+        h("div", { class: "lm" },
+          impact(i) ? h("span", {}, impact(i)) : null,
+          h("a", { class: "nowrap id", href: cveLink(i.id), target: "_blank", rel: "noopener" }, i.id),
+          tags(i, 2))),
     );
   }
 
@@ -199,7 +254,7 @@
       h("span", { class: `s ${i.tier}` }, i.score),
       h("a", { class: "id", href: cveLink(i.id), target: "_blank", rel: "noopener" }, i.id),
       h("span", { class: "t" }, i.nickname ? `${i.nickname} · ${stripVendor(i)}` : stripVendor(i)),
-      h("span", { class: "v" }, i.kev ? "KEV" : i.cvss != null ? `CVSS ${i.cvss}` : ""),
+      h("span", { class: "v" }, i.exploitation === "confirmed" ? "Exploited" : i.cvss != null ? `CVSS ${i.cvss}` : ""),
     );
   }
 
@@ -315,7 +370,7 @@
   const hiddenNew = [];
 
   function reason(i) {
-    if (i.kev) return `On CISA KEV, patch by ${i.kev.due}`;
+    if (i.kev) return `Exploited, patch by ${i.kev.due}`;
     if (i.exploitation === "confirmed") return "Exploitation confirmed by CISA";
     if (i.exploitation === "reported") return "Exploitation reported in the news";
     const n = new Set(i.news.map((x) => x.source)).size;
