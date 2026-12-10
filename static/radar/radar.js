@@ -523,7 +523,7 @@
     const d = $("detail");
     d.replaceChildren(
       h("button", { type: "button", class: "ghost close-x", "aria-label": "Close", onclick: () => d.close() }, "Close"),
-      ...kids);
+      ...kids.filter(Boolean)); // sections with nothing to show are passed as null
     if (!d.open) d.showModal();
     d.scrollTop = 0;
   }
@@ -593,6 +593,18 @@
     const i = feed?.items.find((x) => x.id === el.dataset.id);
     if (i) showDetail(i);
   });
+
+  // Click outside a panel (on the dimmed backdrop) to close it. Not the Stack
+  // editor: an accidental click there would throw away unsaved edits.
+  for (const id of ["detail", "more"]) {
+    const d = $(id);
+    d.addEventListener("click", (e) => {
+      if (e.target !== d) return; // clicks inside land on child elements
+      const r = d.getBoundingClientRect();
+      const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      if (!inside) d.close();
+    });
+  }
 
   function showSignal(sg) {
     const kw = matchText(`${sg.title} ${sg.text || ""}`);
