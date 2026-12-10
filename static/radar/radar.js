@@ -102,7 +102,6 @@
     [12.91963, "Waxing gibbous"], [16.61096, "Full moon"], [20.30228, "Waning gibbous"],
     [23.99361, "Last quarter"], [27.68493, "Waning crescent"], [SYNODIC, "New moon"],
   ];
-  const CRATERS = [[72, 70, 14], [118, 62, 9], [128, 118, 18], [82, 128, 11], [104, 92, 7], [60, 104, 8], [140, 88, 6], [98, 150, 9]];
   const SVG = "http://www.w3.org/2000/svg";
   const s = (tag, attrs) => {
     const el = document.createElementNS(SVG, tag);
@@ -110,40 +109,148 @@
     return el;
   };
 
+  // The moon is painted pixel by pixel: a surface map (real maria in their real
+  // places, bright ray craters, a few hundred small craters as height bumps), lit by
+  // the sun from today's phase angle. Lunar soil scatters light the Lommel-Seeliger
+  // way, which is why a full moon looks flat-bright instead of like a shaded ball.
+  // Craters near the terminator cast shadows because their slopes face away from the sun.
+  const MOON_PX = 256;
+  let moonMap = null; // { albedo, height } on a MOON_PX grid, built once
+
+  function moonSurface() {
+    if (moonMap) return moonMap;
+    const N = MOON_PX, albedo = new Float32Array(N * N), height = new Float32Array(N * N), dark = new Float32Array(N * N);
+    let seed = 1969;
+    const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    // smooth value noise for blotchy edges and grain
+    const G = 64, grid = Float32Array.from({ length: G * G }, rnd);
+    const vn = (x, y) => {
+      const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+      const at = (a, b) => grid[(((b % G) + G) % G) * G + (((a % G) + G) % G)];
+      const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+      return (at(xi, yi) * (1 - u) + at(xi + 1, yi) * u) * (1 - v) + (at(xi, yi + 1) * (1 - u) + at(xi + 1, yi + 1) * u) * v;
+    };
+    const fbm = (x, y) => vn(x, y) * 0.5 + vn(x * 2.1, y * 2.1) * 0.27 + vn(x * 4.3, y * 4.3) * 0.15 + vn(x * 8.7, y * 8.7) * 0.08;
+    // maria: [x, y, radius x, radius y] in disc units (-1..1), as seen from the northern hemisphere
+    const MARIA = [
+      [-0.30, -0.40, 0.33, 0.27], [0.17, -0.36, 0.19, 0.17], [0.33, -0.08, 0.23, 0.20], [0.68, -0.28, 0.13, 0.12],
+      [0.57, 0.14, 0.13, 0.19], [0.36, 0.30, 0.10, 0.10], [-0.62, -0.02, 0.31, 0.50], [-0.20, 0.36, 0.21, 0.15],
+      [-0.52, 0.40, 0.12, 0.10], [-0.08, -0.70, 0.42, 0.08], [-0.03, -0.22, 0.11, 0.08], [-0.32, 0.06, 0.17, 0.15],
+      [-0.10, 0.15, 0.13, 0.12],
+    ];
+    const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = (i + 0.5) / N * 2 - 1, y = (j + 0.5) / N * 2 - 1;
+      // warp the coordinates so mare shores come out ragged, not oval
+      const wx = x + (fbm(x * 2.3 + 11, y * 2.3 + 5) - 0.5) * 0.34, wy = y + (fbm(x * 2.3 + 3, y * 2.3 + 17) - 0.5) * 0.34;
+      const wob = (fbm(x * 6 + 7, y * 6 + 3) - 0.5) * 0.5;
+      let mare = 0;
+      for (const [mx, my, rx, ry] of MARIA) {
+        const d = Math.hypot((wx - mx) / rx, (wy - my) / ry) + wob;
+        mare = Math.max(mare, 1 - smooth(0.5, 1.25, d));
+      }
+      const grain = fbm(x * 9, y * 9) - 0.5, fine = fbm(x * 26 + 40, y * 26) - 0.5, speck = vn(x * 70, y * 70) - 0.5;
+      const south = smooth(-0.1, 0.8, y) * 0.04; // southern highlands brighter
+      dark[j * N + i] = mare;
+      albedo[j * N + i] = 0.8 - 0.4 * mare * (0.8 + (fbm(x * 5, y * 5 + 9) - 0.5) * 0.7) + grain * 0.1 + fine * 0.07 + speck * 0.04 + south;
+    }
+    // a crater: bowl, raised rim, and a lighter or darker floor
+    const crater = (cx, cy, R, depth, tint) => {
+      const x0 = Math.max(0, Math.floor(cx - R * 1.8)), x1 = Math.min(N - 1, Math.ceil(cx + R * 1.8));
+      const y0 = Math.max(0, Math.floor(cy - R * 1.8)), y1 = Math.min(N - 1, Math.ceil(cy + R * 1.8));
+      for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
+        const d = Math.hypot(i - cx, j - cy) / R;
+        let hh = 0;
+        if (d < 1) hh -= depth * (1 - d * d);
+        hh += depth * 0.45 * Math.exp(-(((d - 1) / 0.28) ** 2));
+        height[j * N + i] += hh;
+        if (tint && d < 1.15) albedo[j * N + i] += tint * (1 - smooth(0.6, 1.15, d));
+      }
+    };
+    // small craters: many tiny, few large; fewer on the smooth maria
+    for (let k = 0; k < 900; k++) {
+      const cx = rnd() * N, cy = rnd() * N;
+      const R = 0.8 + Math.pow(rnd(), 4) * 7.5;
+      const a = albedo[(cy | 0) * N + (cx | 0)];
+      if (a < 0.6 && rnd() < 0.8) continue;
+      crater(cx, cy, R, R * 0.35, R < 2.5 && rnd() < 0.3 ? 0.06 : 0); // a few small fresh ones are bright
+    }
+    // named bright craters, with Tycho's rays streaking across the south
+    const P = (u) => ((u + 1) / 2) * N;
+    crater(P(-0.13), P(0.64), 5.5, 3.2, 0.22);   // Tycho
+    crater(P(-0.31), P(-0.12), 5, 2.8, 0.16);    // Copernicus
+    crater(P(-0.53), P(-0.08), 2.6, 1.4, 0.18);  // Kepler
+    crater(P(-0.69), P(-0.30), 2.2, 1.2, 0.3);   // Aristarchus
+    crater(P(-0.03), P(0.03), 4.5, 1.2, 0.0);    // Ptolemaeus
+    crater(P(0.36), P(-0.71), 3, 1.4, 0.04);     // Aristoteles
+    const tx = P(-0.13), ty = P(0.64);
+    const rays = Array.from({ length: 22 }, () => [rnd() * Math.PI * 2, 0.03 + rnd() * 0.05, 0.25 + rnd() * 0.75]);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const dx = i - tx, dy = j - ty, dist = Math.hypot(dx, dy) / N;
+      if (dist < 0.02) continue;
+      const ang = Math.atan2(dy, dx);
+      let ray = 0;
+      for (const [ra, w, len] of rays) {
+        const da = Math.atan2(Math.sin(ang - ra), Math.cos(ang - ra));
+        ray += Math.exp(-((da / w) ** 2)) * Math.exp(-dist / (0.35 * len));
+      }
+      albedo[j * N + i] += Math.min(0.08, ray * 0.04 * (0.4 + fbm(i / 9, j / 9)));
+    }
+    moonMap = { albedo, height, dark };
+    return moonMap;
+  }
+
+  // Shade the surface for phase p (0 new, 0.25 first quarter, 0.5 full, 0.75 last quarter).
+  function moonImage(p) {
+    const N = MOON_PX, { albedo, height, dark } = moonSurface();
+    const phase = 2 * Math.PI * p;
+    const Lx = Math.sin(phase), Lz = -Math.cos(phase); // sun direction; viewer looks along +z
+    const c = document.createElement("canvas");
+    c.width = c.height = N;
+    const ctx = c.getContext("2d"), img = ctx.createImageData(N, N), px = img.data;
+    const R = N / 2 - 1;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = (i + 0.5 - N / 2) / R, y = (j + 0.5 - N / 2) / R, rr = x * x + y * y;
+      const o = (j * N + i) * 4;
+      if (rr >= 1) continue;
+      const z = Math.sqrt(1 - rr);
+      // crater slopes tilt the surface normal
+      const k = j * N + i;
+      const gx = (height[k + (i < N - 1 ? 1 : 0)] - height[k - (i > 0 ? 1 : 0)]) * 0.22;
+      const gy = (height[k + (j < N - 1 ? N : 0)] - height[k - (j > 0 ? N : 0)]) * 0.22;
+      let nx = x - gx * z, ny = y - gy * z, nz = z;
+      const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
+      const mu0 = nx * Lx + nz * Lz, mu = Math.max(0.05, nz);
+      const sphereLit = x * Lx + z * Lz; // smooth terminator from the bare sphere
+      let lit = mu0 > 0 ? (2 * mu0) / (mu0 + mu) : 0;
+      lit *= Math.min(1, Math.max(0, (sphereLit + 0.02) / 0.08));
+      const a = Math.min(1, Math.max(0.15, albedo[k]));
+      let v = a * lit * 0.96;
+      const earthshine = a * 0.018 * (1 - Math.min(1, Math.max(0, sphereLit * 8)));
+      const edge = Math.min(1, (1 - Math.sqrt(rr)) * R); // anti-aliased rim
+      const g = (t) => Math.round(255 * Math.pow(Math.min(1, t), 1 / 1.25));
+      const m = dark[k]; // maria lean slightly cool, highlands slightly warm
+      px[o] = g(v * (1.0 - 0.03 * m) + earthshine * 0.85);
+      px[o + 1] = g(v * (0.985 - 0.01 * m) + earthshine * 0.92);
+      px[o + 2] = g(v * (0.93 + 0.03 * m) + earthshine * 1.15);
+      px[o + 3] = Math.round(255 * edge);
+    }
+    ctx.putImageData(img, 0, 0);
+    return c.toDataURL("image/png");
+  }
+
   function drawMoon(now) {
     const age = (((now - NEW_MOON_REF) / 864e5) % SYNODIC + SYNODIC) % SYNODIC;
     const p = age / SYNODIC;
     const illum = (1 - Math.cos(2 * Math.PI * p)) / 2;
     const name = PHASES.find(([limit]) => age < limit)[1];
-
-    const cx = 100, cy = 100, r = 84;
-    const rx = Math.abs(Math.cos(2 * Math.PI * p)) * r;
-    const top = `${cx},${cy - r}`, bot = `${cx},${cy + r}`;
-    let d;
-    if (p < 0.5) d = `M${top} A${r},${r} 0 0 1 ${bot} A${rx},${r} 0 0 ${p < 0.25 ? 0 : 1} ${top}Z`;
-    else d = `M${top} A${r},${r} 0 0 0 ${bot} A${rx},${r} 0 0 ${p < 0.75 ? 0 : 1} ${top}Z`;
-
+    // the phase moves about 0.03% a minute: repaint only when it visibly changes
+    const step = Math.round(p * 2000);
     const svg = $("moon");
-    svg.replaceChildren();
-    const defs = s("defs", {});
-    const lit = s("radialGradient", { id: "lit", cx: "40%", cy: "38%", r: "70%" });
-    lit.append(s("stop", { offset: "0%", "stop-color": "#fbfaf2" }), s("stop", { offset: "100%", "stop-color": "#c9c6b8" }));
-    const clip = s("clipPath", { id: "litclip" });
-    clip.append(s("path", { d }));
-    defs.append(lit, clip);
-    svg.append(defs);
-    svg.append(s("circle", { cx, cy, r, fill: "#1a1f2e" })); // earthshine side
-    const litGroup = s("g", { "clip-path": "url(#litclip)" });
-    litGroup.append(s("circle", { cx, cy, r, fill: "url(#lit)" }));
-    for (const [x, y, cr] of CRATERS) {
-      litGroup.append(s("circle", { cx: x, cy: y, r: cr, fill: "#a8a596", opacity: 0.35 }));
+    if (svg.dataset.step !== String(step)) {
+      svg.dataset.step = step;
+      svg.replaceChildren(s("image", { href: moonImage(p), x: 16, y: 16, width: 168, height: 168 }));
     }
-    svg.append(litGroup);
-    for (const [x, y, cr] of CRATERS) {
-      svg.append(s("circle", { cx: x, cy: y, r: cr, fill: "#000", opacity: 0.12 }));
-    }
-    svg.append(s("circle", { cx, cy, r, fill: "none", stroke: "rgba(255,255,255,0.08)" }));
-
     svg.setAttribute("aria-label", `${name}, ${Math.round(illum * 100)}% lit`);
   }
 
