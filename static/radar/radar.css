@@ -146,6 +146,13 @@ main {
 .card .sub { color: var(--ink-2); font-size: 0.82rem; overflow-wrap: break-word; grid-column: 1; }
 .card .sub .id { font-family: var(--mono); font-size: 0.78rem; white-space: nowrap; color: var(--accent); text-decoration: none; margin-left: 0.5rem; }
 .card .sub .id:hover { text-decoration: underline; }
+.fix {
+  font-family: var(--mono); font-size: 0.72rem; font-weight: 600; white-space: nowrap;
+  color: #f2c14e; text-decoration: none;
+  border: 1px solid rgba(242, 193, 78, 0.4); border-radius: 5px; padding: 0 0.35rem;
+}
+.card .sub .fix { margin-left: 0.5rem; }
+.fix:hover, .fix:focus-visible { background: rgba(242, 193, 78, 0.14); border-color: #f2c14e; }
 .card .tags { grid-column: 1; }
 
 .card .side {

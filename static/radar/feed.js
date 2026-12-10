@@ -159,6 +159,26 @@ window.RadarFeed = (() => {
     return best;
   }
 
+  // Where to get the fix: the vendor's advisory first, then release notes, a patch, a mitigation.
+  // Untagged references count only if they're on the vendor's own site.
+  const FIX_TAGS = ["vendor-advisory", "release-notes", "patch", "mitigation"];
+  function bestFix(refs, vendor) {
+    const ok = (r) => /^https:\/\//.test(r?.url || "");
+    for (const tag of FIX_TAGS) {
+      const hit = (refs || []).find((r) => ok(r) && (r.tags || []).includes(tag));
+      if (hit) return hit.url;
+    }
+    const v = (vendor || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (v.length >= 3) {
+      const hit = (refs || []).find((r) => {
+        if (!ok(r)) return false;
+        try { return new URL(r.url).hostname.replace(/[^a-z0-9.]/g, "").includes(v); } catch { return false; }
+      });
+      if (hit) return hit.url;
+    }
+    return null;
+  }
+
   function parseRecord(rec) {
     const c = rec?.containers || {};
     const cna = c.cna || {};
@@ -182,20 +202,22 @@ window.RadarFeed = (() => {
         }
       }
     }
+    out.fix = bestFix(cna.references, out.vendor);
     out.summary = clip(out.summary, 320);
     return out;
   }
 
   async function fetchRecords(ids) {
-    localStorage.removeItem("radar.records"); // pre-vector cache
-    const cache = store.get("radar.records.v2", {});
+    localStorage.removeItem("radar.records"); // older caches
+    localStorage.removeItem("radar.records.v2");
+    const cache = store.get("radar.records.v3", {});
     const now = Date.now();
     const todo = ids.filter((id) => !(cache[id] && now - cache[id].at < RECORD_TTL));
     const got = await pool(todo, 8, (id) => get(CVE_ORG + id).then(parseRecord));
     todo.forEach((id, k) => { if (got[k]) cache[id] = { at: now, r: got[k] }; });
     const keep = new Set(ids);
     for (const id of Object.keys(cache)) if (!keep.has(id)) delete cache[id];
-    store.set("radar.records.v2", cache);
+    store.set("radar.records.v3", cache);
     return Object.fromEntries(ids.map((id) => [id, cache[id]?.r || {}]));
   }
 
@@ -364,6 +386,7 @@ window.RadarFeed = (() => {
         summary: r.summary || "",
         cvss: r.cvss ?? null,
         vector: r.vector || null,
+        fix: r.fix || null,
         epss: epss[id]?.epss ?? null,
         ssvc: r.ssvc || null,
         kev: k ? { added: k.added, due: k.due, action: k.action } : null,

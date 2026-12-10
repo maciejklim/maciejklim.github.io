@@ -258,6 +258,14 @@
     return el;
   }
 
+  // The vendor's advisory or patch page, from the CVE record's references.
+  function fixLink(i) {
+    if (!i.fix) return null;
+    let host = "";
+    try { host = new URL(i.fix).hostname.replace(/^www\./, ""); } catch { return null; }
+    return h("a", { class: "fix", href: i.fix, target: "_blank", rel: "noopener", title: `Vendor fix or advisory: ${host}` }, "Patch ↗");
+  }
+
   function card(i) {
     return h("article", { class: `card ${i.tier}`, "data-id": i.id },
       h("h3", { title: i.title }, headline(i)),
@@ -266,7 +274,8 @@
         h("span", { class: "tier-label" }, i.tier === "P1" ? "PATCH NOW" : "THIS WEEK"),
       ),
       h("div", { class: "sub" }, subtext(i),
-        h("a", { class: "id", href: linkFor(i), target: "_blank", rel: "noopener" }, i.id)),
+        h("a", { class: "id", href: linkFor(i), target: "_blank", rel: "noopener" }, i.id),
+        fixLink(i)),
       h("div", { class: "tags" }, tags(i)),
     );
   }
@@ -279,6 +288,7 @@
         h("div", { class: "lm" },
           impact(i) ? h("span", {}, impact(i)) : null,
           h("a", { class: "nowrap id", href: linkFor(i), target: "_blank", rel: "noopener" }, i.id),
+          fixLink(i),
           tags(i, 3))),
     );
   }
