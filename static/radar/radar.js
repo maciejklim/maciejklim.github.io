@@ -258,24 +258,25 @@
     return el;
   }
 
-  // The vendor's advisory or patch page, from the CVE record's references.
-  function fixLink(i) {
-    if (!i.fix) return null;
+  // Title links to the vendor's fix or advisory (from the CVE record's references),
+  // or to the CVE page when the record lists none yet.
+  function titleLink(i) {
     let host = "";
-    try { host = new URL(i.fix).hostname.replace(/^www\./, ""); } catch { return null; }
-    return h("a", { class: "fix", href: i.fix, target: "_blank", rel: "noopener", title: `Vendor fix or advisory: ${host}` }, "Patch ↗");
+    try { host = i.fix ? new URL(i.fix).hostname.replace(/^www\./, "") : ""; } catch { /* bad URL */ }
+    const href = host ? i.fix : linkFor(i);
+    const tip = host ? `${i.title}\nPatch / advisory: ${host}` : `${i.title}\nNo vendor advisory listed yet: opens the CVE page`;
+    return h("a", { class: "title-link", href, target: "_blank", rel: "noopener", title: tip }, headline(i));
   }
 
   function card(i) {
     return h("article", { class: `card ${i.tier}`, "data-id": i.id },
-      h("h3", { title: i.title }, headline(i)),
+      h("h3", {}, titleLink(i)),
       h("div", { class: "side" },
         ring(i.score, "lg"),
         h("span", { class: "tier-label" }, i.tier === "P1" ? "PATCH NOW" : "THIS WEEK"),
       ),
       h("div", { class: "sub" }, subtext(i),
-        h("a", { class: "id", href: linkFor(i), target: "_blank", rel: "noopener" }, i.id),
-        fixLink(i)),
+        h("a", { class: "id", href: linkFor(i), target: "_blank", rel: "noopener" }, i.id)),
       h("div", { class: "tags" }, tags(i)),
     );
   }
@@ -284,11 +285,10 @@
     return h("li", { class: i.tier, "data-id": i.id, title: i.title },
       ring(i.score, "sm"),
       h("div", { class: "t" },
-        h("div", { class: "lt" }, headline(i)),
+        h("div", { class: "lt" }, titleLink(i)),
         h("div", { class: "lm" },
           impact(i) ? h("span", {}, impact(i)) : null,
           h("a", { class: "nowrap id", href: linkFor(i), target: "_blank", rel: "noopener" }, i.id),
-          fixLink(i),
           tags(i, 3))),
     );
   }
