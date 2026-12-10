@@ -10,7 +10,7 @@ maxWidth: "full"
 
 A curated collection of frequently used tools.
 
-**My Vuln Feed:** [Radar](/radar/). Live CVEs ranked by patch urgency and filtered to your stack.
+See my [radar](/radar/).
 
 ---
 
