@@ -264,8 +264,6 @@
       h("div", { class: "side" },
         ring(i.score, "lg"),
         h("span", { class: "tier-label" }, i.tier === "P1" ? "PATCH NOW" : "THIS WEEK"),
-        h("button", { type: "button", class: "ghost done-btn", title: "Mark patched", onclick: () => markPatched(i.id) },
-          patched.has(i.id) ? "Undo" : "Patched ✓"),
       ),
       h("div", { class: "sub" }, subtext(i),
         h("a", { class: "id", href: linkFor(i), target: "_blank", rel: "noopener" }, i.id)),
