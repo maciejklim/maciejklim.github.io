@@ -8,7 +8,7 @@ showTableOfContents: true
 maxWidth: "full"
 ---
 
-A curated collection of frequently used tools. See my [radar](/radar/).
+A curated collection of frequently used tools. See my [threat radar](/radar/).
 
 ---
 
