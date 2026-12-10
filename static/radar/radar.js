@@ -114,13 +114,14 @@
   // the sun from today's phase angle. Lunar soil scatters light the Lommel-Seeliger
   // way, which is why a full moon looks flat-bright instead of like a shaded ball.
   // Craters near the terminator cast shadows because their slopes face away from the sun.
-  const MOON_PX = 256;
-  const KEY_MOON = "radar.moon", MOON_V = 1; // bump MOON_V when the painting changes
-  let moonMap = null; // { albedo, height } on a MOON_PX grid, built once
+  const MOON_MAX_PX = 256;
+  const KEY_MOON = "radar.moon", MOON_V = 2; // bump MOON_V when the painting changes
+  let moonMap = null; // { N, albedo, height, dark } on an N x N grid, built once per size
 
-  function moonSurface() {
-    if (moonMap) return moonMap;
-    const N = MOON_PX, albedo = new Float32Array(N * N), height = new Float32Array(N * N), dark = new Float32Array(N * N);
+  function moonSurface(N) {
+    if (moonMap?.N === N) return moonMap;
+    const f = N / 256; // features are sized for a 256 px moon; scale them to this one
+    const albedo = new Float32Array(N * N), height = new Float32Array(N * N), dark = new Float32Array(N * N);
     let seed = 1969;
     const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     // smooth value noise for blotchy edges and grain
@@ -174,16 +175,16 @@
       const R = 0.8 + Math.pow(rnd(), 4) * 7.5;
       const a = albedo[(cy | 0) * N + (cx | 0)];
       if (a < 0.6 && rnd() < 0.8) continue;
-      crater(cx, cy, R, R * 0.35, R < 2.5 && rnd() < 0.3 ? 0.06 : 0); // a few small fresh ones are bright
+      crater(cx, cy, R * f, R * f * 0.35, R < 2.5 && rnd() < 0.3 ? 0.06 : 0); // a few small fresh ones are bright
     }
     // named bright craters, with Tycho's rays streaking across the south
     const P = (u) => ((u + 1) / 2) * N;
-    crater(P(-0.13), P(0.64), 5.5, 3.2, 0.22);   // Tycho
-    crater(P(-0.31), P(-0.12), 5, 2.8, 0.16);    // Copernicus
-    crater(P(-0.53), P(-0.08), 2.6, 1.4, 0.18);  // Kepler
-    crater(P(-0.69), P(-0.30), 2.2, 1.2, 0.3);   // Aristarchus
-    crater(P(-0.03), P(0.03), 4.5, 1.2, 0.0);    // Ptolemaeus
-    crater(P(0.36), P(-0.71), 3, 1.4, 0.04);     // Aristoteles
+    crater(P(-0.13), P(0.64), 5.5 * f, 3.2 * f, 0.22);   // Tycho
+    crater(P(-0.31), P(-0.12), 5 * f, 2.8 * f, 0.16);    // Copernicus
+    crater(P(-0.53), P(-0.08), 2.6 * f, 1.4 * f, 0.18);  // Kepler
+    crater(P(-0.69), P(-0.30), 2.2 * f, 1.2 * f, 0.3);   // Aristarchus
+    crater(P(-0.03), P(0.03), 4.5 * f, 1.2 * f, 0.0);    // Ptolemaeus
+    crater(P(0.36), P(-0.71), 3 * f, 1.4 * f, 0.04);     // Aristoteles
     const tx = P(-0.13), ty = P(0.64);
     const rays = Array.from({ length: 22 }, () => [rnd() * Math.PI * 2, 0.03 + rnd() * 0.05, 0.25 + rnd() * 0.75]);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -195,15 +196,15 @@
         const da = Math.atan2(Math.sin(ang - ra), Math.cos(ang - ra));
         ray += Math.exp(-((da / w) ** 2)) * Math.exp(-dist / (0.35 * len));
       }
-      albedo[j * N + i] += Math.min(0.08, ray * 0.04 * (0.4 + fbm(i / 9, j / 9)));
+      albedo[j * N + i] += Math.min(0.08, ray * 0.04 * (0.4 + fbm(i / (9 * f), j / (9 * f))));
     }
-    moonMap = { albedo, height, dark };
+    moonMap = { N, albedo, height, dark };
     return moonMap;
   }
 
   // Shade the surface for phase p (0 new, 0.25 first quarter, 0.5 full, 0.75 last quarter).
-  function moonImage(p) {
-    const N = MOON_PX, { albedo, height, dark } = moonSurface();
+  function moonImage(p, N) {
+    const { albedo, height, dark } = moonSurface(N);
     const phase = 2 * Math.PI * p;
     const Lx = Math.sin(phase), Lz = -Math.cos(phase); // sun direction; viewer looks along +z
     const c = document.createElement("canvas");
@@ -237,7 +238,8 @@
       px[o + 3] = Math.round(255 * edge);
     }
     ctx.putImageData(img, 0, 0);
-    return c.toDataURL("image/png");
+    // WebP is a fraction of PNG's size; browsers that can't encode it return PNG
+    return c.toDataURL("image/webp", 0.9);
   }
 
   function drawMoon(now) {
@@ -248,13 +250,19 @@
     // the phase moves about 0.03% a minute: repaint only when it visibly changes
     const step = Math.round(p * 2000);
     const svg = $("moon");
-    if (svg.dataset.step !== String(step)) {
-      svg.dataset.step = step;
+    // Paint at the size it's shown (CSS pixels x screen density), never bigger.
+    // Hidden (phones): don't paint at all.
+    const shown = svg.getBoundingClientRect().width * (168 / 200) * (devicePixelRatio || 1);
+    if (!shown) return;
+    const N = Math.min(MOON_MAX_PX, Math.max(48, Math.ceil(shown)));
+    const key = `${step}:${N}`;
+    if (svg.dataset.key !== key) {
+      svg.dataset.key = key;
       // Painting the surface takes a few hundred ms (more on phones), so keep the
       // last painting and reuse it until the phase visibly moves (about every 20 min).
       const cached = load(KEY_MOON, null);
-      const url = cached?.v === MOON_V && cached.step === step ? cached.url : moonImage(p);
-      if (url !== cached?.url) save(KEY_MOON, { v: MOON_V, step, url });
+      const url = cached?.v === MOON_V && cached.key === key ? cached.url : moonImage(p, N);
+      if (url !== cached?.url) save(KEY_MOON, { v: MOON_V, key, url });
       svg.replaceChildren(s("image", { href: url, x: 16, y: 16, width: 168, height: 168 }));
     }
     svg.setAttribute("aria-label", `${name}, ${Math.round(illum * 100)}% lit`);
