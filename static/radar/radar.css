@@ -268,6 +268,8 @@ dialog .actions .ghost:first-child { margin-right: auto; }
 }
 .toast.P1 { --t: var(--p1); animation: toast-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2), toast-pulse 1.6s ease-in-out 0.4s 3; }
 .toast.SIG { --t: var(--p2); }
+.toast.ASK { --t: #f2c14e; cursor: default; }
+.toast-actions { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
 .toast.out { opacity: 0; transform: translateX(30px); transition: 0.25s; }
 .toast-label { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.12em; font-weight: 700; color: var(--t); }
 .toast-label span { color: var(--ink-3); font-weight: 400; letter-spacing: 0; }

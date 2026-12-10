@@ -528,9 +528,20 @@
     else { save(KEY_NOTIFY, true); await askNotify(); }
     renderNotifyBtn();
   });
-  // Chrome and Edge allow the prompt on load. Firefox and Safari need a click, so ask on the first one.
-  askNotify();
-  document.addEventListener("click", askNotify, { once: true });
+  // Browsers hide or block permission prompts that aren't tied to a click (Edge shows only a
+  // bell icon), so offer a button instead, once, until the browser has an answer.
+  if (notifySupported && Notification.permission === "default" && load(KEY_NOTIFY, true)) {
+    const close = () => { el.classList.add("out"); setTimeout(() => el.remove(), 250); };
+    const el = h("div", { class: "toast ASK", role: "dialog", "aria-label": "Turn on desktop alerts" },
+      h("button", { type: "button", class: "x", "aria-label": "Not now", onclick: close }, "×"),
+      h("div", { class: "toast-label" }, "DESKTOP ALERTS"),
+      h("div", { class: "toast-reason" }, "Get a Windows notification when a new patch-now bug hits your stack, even when this tab is in the background."),
+      h("div", { class: "toast-actions" },
+        h("button", { type: "button", class: "primary", onclick: async () => { close(); await askNotify(); } }, "Turn on"),
+        h("button", { type: "button", class: "ghost", onclick: close }, "Not now")),
+    );
+    $("toasts").append(el);
+  }
   $("refresh").addEventListener("click", () => refresh(true));
 
   // --- settings -------------------------------------------------------------
