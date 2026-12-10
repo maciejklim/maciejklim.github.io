@@ -387,3 +387,19 @@ a.ghost.btn { border: 1px solid var(--line); color: var(--ink); }
 .hc-scores { padding-bottom: 0.45rem; margin-bottom: 0.45rem; border-bottom: 1px solid var(--line); }
 .hc-grid b { letter-spacing: 0.02em; }
 .hc-why { color: var(--ink-3); }
+
+/* --- phones ---------------------------------------------------------------- */
+@media (max-width: 760px) {
+  /* footer: buttons only; the legend and sources are desktop reading */
+  .foot-left { display: none; }
+  footer { justify-content: flex-end; padding-top: 0.4rem; }
+  /* header: logo and clock on one row, date on the next */
+  .time { flex-wrap: wrap; row-gap: 0.35rem; }
+  .clock { font-size: 2.3rem; white-space: nowrap; }
+  .meta { flex-basis: 100%; flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 0 0.7rem; padding-left: 0; border-left: 0; }
+  .meta .date { font-size: 0.95rem; }
+  /* cards: the ring sits small on the right with its label under it, text gets the width */
+  .card { gap: 0.15rem 0.7rem; padding: 0.55rem 0.75rem; }
+  .card .side { flex-direction: column; gap: 0.25rem; align-self: start; }
+  .card .tier-label { font-size: 0.58rem; letter-spacing: 0.1em; }
+}
