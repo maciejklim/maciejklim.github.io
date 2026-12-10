@@ -440,3 +440,4 @@ a.ghost.btn { border: 1px solid var(--line); color: var(--ink); }
 .chips .n { margin-left: 0.4rem; font-family: var(--mono); font-size: 0.72rem; color: var(--ink-3); }
 .chips button[aria-pressed="true"] .n { color: #f2c14e; }
 .chips [hidden] { display: none; }
+.rows li.more-row { display: block; text-align: center; border-bottom: 0; padding: 0.7rem 0; }

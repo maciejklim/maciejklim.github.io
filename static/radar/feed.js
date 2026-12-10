@@ -510,6 +510,7 @@ window.RadarFeed = (() => {
   // description), newest 20. NVD lists oldest first, so a big result set takes a
   // second request for its last page. Two requests at most per search.
   const NVD_TAGS = ["Vendor Advisory", "Release Notes", "Patch", "Mitigation"];
+  const knownTotals = new Map(); // query -> NVD match count, so "show more" is one request
   function fromNvd(c) {
     const en = (c.descriptions || []).find((d) => d.lang === "en")?.value || "";
     const all = Object.values(c.metrics || {}).flat();
@@ -546,7 +547,7 @@ window.RadarFeed = (() => {
     return item;
   }
 
-  async function lookup(query) {
+  async function lookup(query, skip = 0) { // skip: how many of the newest are already shown
     const q = query.trim();
     const id = q.match(/^CVE-\d{4}-\d{4,7}$/i)?.[0];
     let total = 0, cves;
@@ -554,10 +555,17 @@ window.RadarFeed = (() => {
       cves = await nvd(`cveId=${id.toUpperCase()}`);
       total = cves.length;
     } else {
-      const base = `${NVD}?keywordSearch=${encodeURIComponent(q)}&noRejected&resultsPerPage=20`;
-      let d = await nvdGet(base);
-      total = d.totalResults || 0;
-      if (total > 20) d = await nvdGet(`${base}&startIndex=${total - 20}`);
+      const base = `${NVD}?keywordSearch=${encodeURIComponent(q)}&noRejected`;
+      const known = knownTotals.get(q.toLowerCase());
+      let d;
+      if (known == null) {
+        d = await nvdGet(`${base}&resultsPerPage=20`);
+        total = d.totalResults || 0;
+        knownTotals.set(q.toLowerCase(), total);
+      } else total = known;
+      // NVD lists oldest first: the newest 20 after `skip` sit just before the end.
+      const end = total - skip, start = Math.max(0, end - 20);
+      if (!d || start > 0 || skip) d = await nvdGet(`${base}&resultsPerPage=${end - start}&startIndex=${start}`);
       cves = (d.vulnerabilities || []).map((v) => v.cve);
     }
     const items = cves.map(fromNvd).sort((a, b) => ((a.published || "") < (b.published || "") ? 1 : -1));

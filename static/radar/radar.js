@@ -115,6 +115,7 @@
   // way, which is why a full moon looks flat-bright instead of like a shaded ball.
   // Craters near the terminator cast shadows because their slopes face away from the sun.
   const MOON_PX = 256;
+  const KEY_MOON = "radar.moon", MOON_V = 1; // bump MOON_V when the painting changes
   let moonMap = null; // { albedo, height } on a MOON_PX grid, built once
 
   function moonSurface() {
@@ -249,7 +250,12 @@
     const svg = $("moon");
     if (svg.dataset.step !== String(step)) {
       svg.dataset.step = step;
-      svg.replaceChildren(s("image", { href: moonImage(p), x: 16, y: 16, width: 168, height: 168 }));
+      // Painting the surface takes a few hundred ms (more on phones), so keep the
+      // last painting and reuse it until the phase visibly moves (about every 20 min).
+      const cached = load(KEY_MOON, null);
+      const url = cached?.v === MOON_V && cached.step === step ? cached.url : moonImage(p);
+      if (url !== cached?.url) save(KEY_MOON, { v: MOON_V, step, url });
+      svg.replaceChildren(s("image", { href: url, x: 16, y: 16, width: 168, height: 168 }));
     }
     svg.setAttribute("aria-label", `${name}, ${Math.round(illum * 100)}% lit`);
   }
@@ -535,13 +541,31 @@
       if (seq === globSeq) globNote("NVD is busy right now. Press Enter to try again in a few seconds.");
     }
   }
+  // Next 20 older matches: one more NVD request, appended to the list.
+  async function showOlder(q, btn) {
+    const res = globCache.get(q);
+    if (!res) return;
+    btn.disabled = true;
+    btn.textContent = "Loading…";
+    try {
+      const older = await window.RadarFeed.lookup(q, res.items.length);
+      res.items = [...res.items, ...older.items.filter((i) => !res.items.some((x) => x.id === i.id))];
+      if ($("m-q").value.trim() === q) showGlobal(q, res);
+    } catch {
+      btn.disabled = false;
+      btn.textContent = "NVD is busy. Try again";
+    }
+  }
   const globNote = (t) => $("m-glob-h").replaceChildren("All CVEs on NVD ", h("span", { class: "hint" }, t));
   function showGlobal(q, { total, items }) {
     for (const i of items) globalHits.set(i.id, i);
     const mine = new Map((feed?.items || []).map((i) => [i.id, i]));
     globNote(!total ? "no matches"
       : total > items.length ? `${total.toLocaleString()} matches, newest ${items.length} shown` : `${total} ${total === 1 ? "match" : "matches"}`);
-    $("m-glob").replaceChildren(...items.map((i) => row(mine.get(i.id) || i)),
+    const more = total > items.length
+      ? h("li", { class: "more-row" }, h("button", { type: "button", class: "link-btn", onclick: (e) => showOlder(q, e.currentTarget) }, "Show 20 more"))
+      : null;
+    $("m-glob").replaceChildren(...items.map((i) => row(mine.get(i.id) || i)), more,
       ...(total ? [] : [h("li", { class: "empty" }, `No CVE on NVD mentions “${q}”.`)]));
   }
   $("m-q").addEventListener("input", runSearch);
@@ -1208,8 +1232,9 @@
 
   // --- boot -----------------------------------------------------------------
   tick();
-  drawMoon(new Date());
   setInterval(tick, 1000);
+  // the moon is decoration: paint it after the cards are on screen
+  setTimeout(() => drawMoon(new Date()), 0);
   renderNotifyBtn();
   feed = load(KEY_FEED, null);
   if (feed) { render(); openFromLink(false); }
