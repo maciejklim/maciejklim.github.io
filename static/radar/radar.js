@@ -12,13 +12,34 @@
 
   // Guessed MSP stack. Edit it on the page; it lives only in localStorage.
   const DEFAULT_STACK = [
+    // Microsoft
     "windows", "windows server", "exchange", "iis", "sharepoint", "active directory",
-    "microsoft office", "outlook", ".net", "sql server", "microsoft 365", "entra",
+    "microsoft office", "outlook", ".net", "sql server", "microsoft 365", "entra", "hyper-v",
+    // Browsers and desktop apps
     "edge", "chrome", "firefox", "adobe acrobat",
-    "fortinet", "fortigate", "fortios", "forticlient", "sonicwall", "watchguard",
-    "teamviewer", "screenconnect", "connectwise", "syncro",
-    "veeam", "vmware", "esxi", "vcenter", "proxmox", "synology",
-    "ubiquiti", "unifi", "cisco asa", "meraki",
+    // Firewalls, VPN and edge devices
+    "fortinet", "fortigate", "fortios", "forticlient", "sonicwall", "watchguard", "sophos",
+    "cisco asa", "meraki", "ubiquiti", "unifi", "palo alto", "globalprotect", "ivanti",
+    "citrix", "netscaler", "zyxel", "barracuda",
+    // RMM, PSA and remote access
+    "n-able", "n-central", "connectwise", "screenconnect", "kaseya", "datto", "autotask",
+    "ninjaone", "syncro", "atera", "teamviewer", "anydesk", "splashtop",
+    // Security, identity and email
+    "sentinelone", "crowdstrike", "bitdefender", "webroot", "huntress", "connectsecure",
+    "dnsfilter", "mimecast", "proofpoint", "lastpass", "okta", "duo",
+    // Backup, storage and virtualization
+    "veeam", "vmware", "esxi", "vcenter", "proxmox", "synology", "qnap",
+    // Other common MSP and SMB apps
+    "solarwinds", "3cx", "papercut", "moveit",
+  ];
+  // Added after v1. Merged once into a stack already saved in a browser, so new defaults
+  // reach existing users without re-adding anything they removed from the v1 list.
+  const STACK_V2_ADDED = [
+    "hyper-v", "sophos", "palo alto", "globalprotect", "ivanti", "citrix", "netscaler", "zyxel",
+    "barracuda", "n-able", "n-central", "kaseya", "datto", "autotask", "ninjaone", "atera",
+    "anydesk", "splashtop", "sentinelone", "crowdstrike", "bitdefender", "webroot", "huntress",
+    "connectsecure", "dnsfilter", "mimecast", "proofpoint", "lastpass", "okta", "duo", "qnap",
+    "solarwinds", "3cx", "papercut", "moveit",
   ];
 
   // --- storage --------------------------------------------------------------
@@ -28,6 +49,13 @@
   const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
   let stack = load(KEY_STACK, DEFAULT_STACK);
+  if (load("radar.stackVersion", 1) < 2) {
+    if (localStorage.getItem(KEY_STACK)) {
+      stack = [...stack, ...STACK_V2_ADDED.filter((k) => !stack.includes(k))];
+      save(KEY_STACK, stack);
+    }
+    save("radar.stackVersion", 2);
+  }
   let patched = new Set(load(KEY_DONE, []));
   let showPatched = load(KEY_SHOW_DONE, false);
   let feed = null;
