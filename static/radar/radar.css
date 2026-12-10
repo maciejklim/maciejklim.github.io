@@ -390,9 +390,17 @@ a.ghost.btn { border: 1px solid var(--line); color: var(--ink); }
 
 /* --- phones ---------------------------------------------------------------- */
 @media (max-width: 760px) {
-  /* footer: buttons only; the legend and sources are desktop reading */
-  .foot-left { display: none; }
-  footer { justify-content: flex-end; padding-top: 0.4rem; }
+  /* no footer: "+N more" opens the full list and search */
+  footer { display: none; }
+  main { padding-bottom: 0.6rem; }
+  /* the page never pans sideways or bounces; the visible height, toolbars included */
+  html, body { height: 100svh; overscroll-behavior: none; overflow-x: clip; }
+  body { touch-action: pan-y pinch-zoom; }
+  /* popups span the screen and slide up, never in from past the right edge */
+  .toasts { left: 0.75rem; right: 0.75rem; width: auto; bottom: calc(1rem + env(safe-area-inset-bottom)); }
+  .toast { animation-name: toast-up; }
+  .toast.P1 { animation-name: toast-up, toast-pulse; }
+  .toast.out { transform: translateY(12px); }
   /* header: logo and clock on one row, date on the next */
   .time { flex-wrap: wrap; row-gap: 0.35rem; }
   .clock { font-size: 2.3rem; white-space: nowrap; }
@@ -405,7 +413,8 @@ a.ghost.btn { border: 1px solid var(--line); color: var(--ink); }
   .card .sub { display: none; } /* impact, product and CVE ID: tap the card for them */
   /* panels: use the whole screen, scroll only up and down */
   dialog { padding: 1rem 1rem 1.2rem; }
-  .panel { width: 100vw; max-width: 100vw; max-height: 100dvh; height: 100dvh; margin: 0; border-radius: 0; border: 0; overscroll-behavior: contain; overflow-x: hidden; }
+  .panel { width: 100vw; max-width: 100vw; height: 100svh; max-height: 100svh; margin: 0; border-radius: 0; border: 0; overscroll-behavior: contain; overflow-x: hidden;
+    padding-bottom: calc(3rem + env(safe-area-inset-bottom)); } /* last buttons clear any bottom toolbar */
   .panel-head { flex-wrap: wrap; gap: 0.5rem; position: sticky; top: -1rem; z-index: 2; background: #0d1426; margin: -1rem -1rem 0.4rem; padding: 1rem 1rem 0.5rem; }
   .panel-head h2 { font-size: 1.1rem; }
   .search { order: 3; flex-basis: 100%; max-width: none; }
@@ -419,3 +428,4 @@ a.ghost.btn { border: 1px solid var(--line); color: var(--ink); }
   /* detail panel: room for Share and Close above the title */
   .detail-head { padding-right: 0; padding-top: 2.2rem; }
 }
+@keyframes toast-up { from { opacity: 0; transform: translateY(16px); } }

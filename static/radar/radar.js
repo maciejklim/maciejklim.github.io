@@ -776,7 +776,9 @@
   });
 
   // Desktop alerts are on by default; the browser still asks the user once.
-  const notifySupported = "Notification" in window;
+  // Phone browsers can't show page notifications (Android needs a service worker,
+  // iOS only allows them for installed apps), so don't offer them there.
+  const notifySupported = "Notification" in window && !matchMedia("(pointer: coarse)").matches;
   function renderNotifyBtn() {
     const btn = $("notify");
     const wanted = load(KEY_NOTIFY, true);
