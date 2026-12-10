@@ -637,6 +637,7 @@
     }
     render();
     checkAlerts();
+    termLine("SYNC", `feed rebuilt: ${feed?.items.length || 0} CVEs tracked${feed?.errors?.length ? ` · ${feed.errors.length} source errors` : ""}`, "dim");
   }
 
   // --- alerts: pop up anything new on your stack ------------------------------
@@ -1034,6 +1035,83 @@
   });
   $("cancel").addEventListener("click", () => dlg.close());
 
+  // --- style: Night (default) or Terminal ------------------------------------
+  // Terminal: green phosphor on black, scanlines, and a live log tail in the footer
+  // (feed events replayed line by line, plus real sweep and sync events). Desktop
+  // only: the button sits in the footer, which phones don't show.
+  const KEY_STYLE = "radar.style";
+  const SKY = {
+    night: { line: "110,231,255", packet: "255,181,71", red: "255,93,93", fw: "255,140,110", star: "220,230,255", fill: "rgba(8,12,24,0.92)", linkA: 0.11 },
+    term: { line: "51,255,102", packet: "180,255,120", red: "255,70,70", fw: "255,176,0", star: "120,255,160", fill: "rgba(0,8,2,0.94)", linkA: 0.14 },
+  };
+  let skyPal = SKY.night;
+  let termOn = false;
+  function applyStyle(style) {
+    termOn = style === "term";
+    document.body.classList.toggle("term", termOn);
+    skyPal = SKY[termOn ? "term" : "night"];
+    $("style-btn").textContent = termOn ? "☾ Night" : ">_ Terminal";
+    if (termOn) termBoot();
+  }
+  $("style-btn").addEventListener("click", () => {
+    const next = termOn ? "night" : "term";
+    save(KEY_STYLE, next);
+    applyStyle(next);
+  });
+
+  // The log tail: newest line at the bottom, older ones scroll up and out.
+  const TERM_KEEP = 30;
+  const cell = (t, n) => String(t ?? "").slice(0, n).padEnd(n);
+  const clockNow = () => new Date().toLocaleTimeString([], { hour12: false });
+  function termLine(tag, text, cls = "") {
+    if (!termOn) return;
+    const box = $("termlog");
+    box.append(h("span", { class: `tl ${cls}` }, h("i", {}, clockNow()), " ", h("b", {}, cell(tag, 6)), text));
+    while (box.childElementCount > TERM_KEEP) box.firstElementChild.remove();
+  }
+  let termBooted = false;
+  function termBoot() {
+    if (termBooted) return;
+    termBooted = true;
+    termLine("SYS", "threat-radar :: tty1 :: session start", "dim");
+    termLine("SYS", `stack loaded: ${stack.length} keywords (local only, never sent)`, "dim");
+    if (feed) termLine("SYNC", `feed cached: ${feed.items.length} CVEs, ${feed.signals?.length || 0} early signals`, "dim");
+  }
+  // Replay the feed: about one event every 2 s, highest urgency first, round and round.
+  let replayAt = 0;
+  function replayLine() {
+    if (!termOn || !feed?.items.length) return;
+    const pool = [...feed.items.slice(0, 60), ...(feed.signals || []).slice(0, 10).map((sg) => ({ sig: sg }))];
+    const e = pool[replayAt++ % pool.length];
+    if (e.sig) return termLine("SIGNAL", `⚡ ${e.sig.source} › ${e.sig.title.slice(0, 90)}`, "P2");
+    const who = cell(real(vendorProduct(e)) || e.nickname || e.title, 22);
+    const kind = Math.random();
+    if (e.kev && kind < 0.35) return termLine("KEV", `${cell(e.id, 16)} ${who} exploited · patch by ${e.kev.due || "?"}`, "P1");
+    if (e.news.length && kind < 0.6) {
+      const n = e.news[(Math.random() * e.news.length) | 0];
+      return termLine("INTEL", `${cell(e.id, 16)} ${n.source} › ${n.title.slice(0, 80)}`, e.tier);
+    }
+    termLine("NVD", `${cell(e.id, 16)} ${who} cvss=${cell(e.cvss ?? "--", 4)} epss=${cell(e.epss != null ? `${Math.round(e.epss * 100)}%` : "--", 4)} ${cell(`[${e.tier}]`, 5)} score=${e.score}`, e.tier);
+  }
+  setInterval(() => { if (Math.random() < 0.75) replayLine(); }, 1500);
+  // Real events from the background: firewall drops (throttled), sweeps, syncs.
+  let lastDropLog = 0;
+  function onFirewallDrop() {
+    if (!termOn || Date.now() - lastDropLog < 6000) return;
+    lastDropLog = Date.now();
+    const oct = () => (Math.random() * 255) | 0;
+    termLine("FW", `DROP in=wan src=${20 + ((Math.random() * 180) | 0)}.${oct()}.${oct()}.${oct()} dst=10.0.${(Math.random() * 9) | 0}.${oct()} proto=TCP dpt=${[22, 443, 3389, 445, 8443][(Math.random() * 5) | 0]}`, "P1");
+  }
+  let lastSweptKey = "";
+  function logSweep() {
+    if (!termOn) return;
+    const kw = load("radar.sweep", {});
+    const [key, e] = Object.entries(kw).sort((a, b) => b[1].at - a[1].at)[0] || [];
+    if (!key || key === lastSweptKey) return;
+    lastSweptKey = key;
+    termLine("SWEEP", `nvd keyword="${key}" → ${e.ids.length} critical/exploited in 14d`, e.ids.length ? "P2" : "dim");
+  }
+
   // --- background: a live network map ----------------------------------------
   // Routers, switches and firewalls in fixed spots, wired into one network.
   // Packets hop across several devices; each device blinks as one passes.
@@ -1043,7 +1121,6 @@
     const c = $("sky"), ctx = c.getContext("2d");
     let w, hgt, dpr, stars, nodes, adj, packets = [], drops = [], last = 0;
 
-    const LINE = "110,231,255", AMBER = "255,181,71", RED = "255,93,93";
 
     function init() {
       dpr = Math.min(devicePixelRatio || 1, 2);
@@ -1096,13 +1173,13 @@
     }
     function device(n, now) {
       const s = 8 * dpr, glow = Math.max(0, 1 - (now - n.hit) / 700);
-      const col = n.type === "fw" ? "255,140,110" : LINE;
+      const col = n.type === "fw" ? skyPal.fw : skyPal.line;
       const alpha = 0.3 + 0.55 * glow;
       if (glow > 0) {
         ctx.fillStyle = `rgba(${col},${0.12 * glow})`;
         ctx.beginPath(); ctx.arc(n.x, n.y, s * 2.4, 0, 6.28); ctx.fill();
       }
-      ctx.fillStyle = "rgba(8,12,24,0.92)";
+      ctx.fillStyle = skyPal.fill;
       ctx.strokeStyle = `rgba(${col},${alpha})`;
       ctx.lineWidth = dpr;
       ctx.beginPath();
@@ -1156,12 +1233,12 @@
       const dt = Math.min(64, now - (last || now)); last = now;
       ctx.clearRect(0, 0, w, hgt);
       for (const st of stars) {
-        ctx.fillStyle = `rgba(220,230,255,${st.a * (0.75 + 0.25 * Math.sin(now / 1400 + st.t))})`;
+        ctx.fillStyle = `rgba(${skyPal.star},${st.a * (0.75 + 0.25 * Math.sin(now / 1400 + st.t))})`;
         ctx.fillRect(st.x, st.y, st.r, st.r);
       }
       // links
       ctx.lineWidth = dpr * 0.7;
-      ctx.strokeStyle = `rgba(${LINE},0.11)`;
+      ctx.strokeStyle = `rgba(${skyPal.line},${skyPal.linkA})`;
       ctx.beginPath();
       adj.forEach((set, a) => set.forEach((b) => {
         if (b < a) return;
@@ -1176,7 +1253,7 @@
         pk.p += speed / Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
         if (pk.p < 1) return true;
         b.hit = now;
-        if (pk.bad && b.type === "fw") { drops.push({ x: b.x, y: b.y, t: now }); return false; }
+        if (pk.bad && b.type === "fw") { drops.push({ x: b.x, y: b.y, t: now }); onFirewallDrop(); return false; }
         pk.leg++; pk.p = 0;
         return pk.leg < pk.path.length - 1;
       });
@@ -1185,7 +1262,7 @@
         const x = a.x + (b.x - a.x) * pk.p, y = a.y + (b.y - a.y) * pk.p;
         const len = Math.hypot(b.x - a.x, b.y - a.y) || 1, tail = Math.min(pk.p * len, 22 * dpr);
         const tx = x - ((b.x - a.x) / len) * tail, ty = y - ((b.y - a.y) / len) * tail;
-        const col = pk.bad ? RED : AMBER;
+        const col = pk.bad ? skyPal.red : skyPal.packet;
         const g = ctx.createLinearGradient(tx, ty, x, y);
         g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(1, `rgba(${col},0.7)`);
         ctx.strokeStyle = g; ctx.lineWidth = 1.6 * dpr;
@@ -1199,7 +1276,7 @@
       drops = drops.filter((d) => now - d.t < 900);
       for (const d of drops) {
         const k = (now - d.t) / 900;
-        ctx.strokeStyle = `rgba(${RED},${0.6 * (1 - k)})`; ctx.lineWidth = 1.4 * dpr;
+        ctx.strokeStyle = `rgba(${skyPal.red},${0.6 * (1 - k)})`; ctx.lineWidth = 1.4 * dpr;
         ctx.beginPath(); ctx.arc(d.x, d.y, (12 + 16 * k) * dpr, 0, 6.28); ctx.stroke();
       }
       if (!document.hidden) requestAnimationFrame(frame);
@@ -1245,6 +1322,7 @@
   setTimeout(() => drawMoon(new Date()), 0);
   renderNotifyBtn();
   feed = load(KEY_FEED, null);
+  applyStyle(load(KEY_STYLE, "night"));
   if (feed) { render(); openFromLink(false); }
   refresh().then(() => openFromLink(true));
   setInterval(() => {
@@ -1262,6 +1340,7 @@
       if (await window.RadarFeed.sweep(stack)) sweepDirty = true;
     } catch { /* NVD busy: try next tick */ }
     sweeping = false;
+    logSweep();
     renderStatus();
     if (sweepDirty && !building && Date.now() - lastSweepRender > 20000) {
       lastSweepRender = Date.now();
