@@ -9,14 +9,14 @@
         content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://services.nvd.nist.gov https://cveawg.mitre.org https://api.first.org https://cvefeed.io https://hn.algolia.com https://api.rss2json.com; base-uri 'none'; form-action 'none'">
   <title>Threat Radar</title>
   <link rel="icon" href="/favicon-32x32.png">
-  <link rel="stylesheet" href="radar.css?v=27">
+  <link rel="stylesheet" href="radar.css?v=28">
 </head>
 <body>
   <canvas id="sky" aria-hidden="true"></canvas>
 
   <header class="top">
     <div class="time">
-      <div class="brand" aria-label="Threat Radar">
+      <a class="brand" href="/" title="maciejklim.github.io" aria-label="Threat Radar, back to homepage">
         <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
           <circle cx="16" cy="16" r="14" />
           <circle cx="16" cy="16" r="9" />
@@ -25,7 +25,7 @@
           <circle class="blip" cx="23" cy="9" r="1.8" />
         </svg>
         <span class="brand-name"><b>Threat</b><span>Radar</span></span>
-      </div>
+      </a>
       <div class="clock"><span id="hm">--:--</span><span id="sec" class="sec">--</span></div>
       <div class="meta">
         <span id="date" class="date"></span>
@@ -89,7 +89,7 @@
     </div>
   </dialog>
 
-  <script src="feed.js?v=27"></script>
-  <script src="radar.js?v=27"></script>
+  <script src="feed.js?v=28"></script>
+  <script src="radar.js?v=28"></script>
 </body>
 </html>

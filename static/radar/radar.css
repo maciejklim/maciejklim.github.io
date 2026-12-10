@@ -54,6 +54,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding-right: clamp(1rem, 2vw, 1.75rem);
   border-right: 1px solid var(--line);
 }
+.brand { text-decoration: none; transition: filter 0.2s; }
+.brand:hover, .brand:focus-visible { filter: brightness(1.35) drop-shadow(0 0 8px rgba(242, 193, 78, 0.35)); }
 .brand-mark { width: 2.6rem; height: 2.6rem; flex: none; }
 .brand-mark circle { fill: none; stroke: rgba(242, 193, 78, 0.45); stroke-width: 1.2; }
 .brand-mark .sweep { fill: rgba(242, 193, 78, 0.28); stroke: none; transform-origin: 16px 16px; animation: brand-sweep 6s linear infinite; }
