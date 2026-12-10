@@ -518,10 +518,39 @@
   }
   const ext = (href, text, cls = "") => h("a", { href, target: "_blank", rel: "noopener", class: cls }, text);
 
-  function openDetail(...kids) {
+  // Share: on phones the system share sheet; on desktop, copy the link.
+  const SHARE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/></svg>';
+  function shareBtn(target) {
+    const btn = h("button", { type: "button", class: "ghost icon-btn share-btn", title: "Share a link to this", "aria-label": "Share" });
+    btn.insertAdjacentHTML("afterbegin", SHARE_ICON);
+    const label = h("span", { class: "share-done", "aria-live": "polite" });
+    btn.append(label);
+    btn.addEventListener("click", async () => {
+      if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+        try { await navigator.share(target); } catch { /* closed the share sheet */ }
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(target.url);
+        label.textContent = "Link copied";
+      } catch {
+        label.textContent = "Couldn't copy";
+      }
+      btn.classList.add("done");
+      clearTimeout(btn.t);
+      btn.t = setTimeout(() => { btn.classList.remove("done"); label.textContent = ""; }, 1800);
+    });
+    return btn;
+  }
+  // A shared link is the radar page with the CVE ID after "#".
+  const shareUrl = (id) => `${location.origin}${location.pathname}#${id}`;
+
+  function openDetail(share, ...kids) {
     const d = $("detail");
     d.replaceChildren(
-      h("button", { type: "button", class: "ghost close-x", "aria-label": "Close", onclick: () => d.close() }, "Close"),
+      h("div", { class: "detail-tools" },
+        share ? shareBtn(share) : null,
+        h("button", { type: "button", class: "ghost", "aria-label": "Close", onclick: () => d.close() }, "Close")),
       ...kids.filter(Boolean)); // sections with nothing to show are passed as null
     if (!d.open) d.showModal();
     d.scrollTop = 0;
@@ -630,7 +659,7 @@
       ["EPSS", i.epss != null ? `${i.epss < 0.01 ? "<1" : Math.round(i.epss * 100)}% chance of exploitation in the next 30 days` : "not scored yet"],
       ["Published", fmtDate(i.published)],
     ];
-    openDetail(
+    openDetail({ title: `${i.title} (${i.id})`, text: `${i.title} (${i.id})`, url: shareUrl(i.id) },
       h("div", { class: `detail-head ${i.tier}` },
         ring(i.score, "lg"),
         h("div", {},
@@ -697,7 +726,7 @@
   }
 
   function showSignal(sg) {
-    openDetail(
+    openDetail(sg.url ? { title: sg.title, text: sg.title, url: sg.url } : null,
       h("div", { class: "detail-head SIG" },
         h("div", {},
           h("div", { class: "tier-label" }, "EARLY SIGNAL · NO CVE YET"),
@@ -978,14 +1007,36 @@
     requestAnimationFrame(frame);
   }
 
+  // --- shared links: /radar/#CVE-2026-12345 opens that CVE's details -----------
+  const hashId = () => (decodeURIComponent(location.hash.slice(1)).match(/^CVE-\d{4}-\d{4,}$/i) || [""])[0].toUpperCase();
+  let wanted = hashId();
+  // final: the feed is as fresh as it gets, so a CVE still missing isn't on this radar.
+  function openFromLink(final) {
+    if (!wanted) return;
+    const i = feed?.items.find((x) => x.id === wanted);
+    if (i) { showDetail(i); wanted = ""; return; }
+    if (!final) return;
+    const id = wanted;
+    wanted = "";
+    openDetail(null,
+      h("div", { class: "detail-head" }, h("div", {},
+        h("div", { class: "tier-label" }, "SHARED LINK"),
+        h("h2", {}, id))),
+      h("p", { class: "detail-summary" },
+        "This CVE isn't on your radar right now. It may be outside your stack or no longer recent."),
+      h("div", { class: "detail-actions" },
+        ext(`https://nvd.nist.gov/vuln/detail/${id}`, "CVE details ↗", "btn")));
+  }
+  addEventListener("hashchange", () => { wanted = hashId(); openFromLink(true); });
+
   // --- boot -----------------------------------------------------------------
   tick();
   drawMoon(new Date());
   setInterval(tick, 1000);
   renderNotifyBtn();
   feed = load(KEY_FEED, null);
-  if (feed) render();
-  refresh();
+  if (feed) { render(); openFromLink(false); }
+  refresh().then(() => openFromLink(true));
   setInterval(() => {
     // cheap check: full rebuild once the feed is 15 min old, light rebuild after a sweep hit
     if (sweepDirty && !building) { sweepDirty = false; refresh(true, true); } else refresh();

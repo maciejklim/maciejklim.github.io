@@ -333,8 +333,16 @@ dialog .actions .ghost:first-child { margin-right: auto; }
 
 /* --- detail panel (opened from alerts) ----------------------------------- */
 .detail { width: min(720px, 94vw); position: relative; }
-.detail .close-x { position: absolute; top: 0.9rem; right: 0.9rem; }
-.detail-head { display: flex; gap: 1rem; align-items: center; padding-right: 5rem; margin-bottom: 0.7rem; }
+.detail-tools { position: absolute; top: 0.9rem; right: 0.9rem; display: flex; gap: 0.4rem; align-items: center; }
+.share-btn { position: relative; }
+.share-btn.done { color: #f2c14e; border-color: rgba(242, 193, 78, 0.5); }
+.share-done:empty { display: none; }
+.share-done {
+  position: absolute; top: calc(100% + 0.35rem); right: 0; white-space: nowrap;
+  font-size: 0.75rem; color: #f2c14e; background: #0b1120; border: 1px solid rgba(242, 193, 78, 0.4);
+  border-radius: 6px; padding: 0.15rem 0.45rem; pointer-events: none;
+}
+.detail-head { display: flex; gap: 1rem; align-items: center; padding-right: 7.5rem; margin-bottom: 0.7rem; }
 .detail-head.P1 { --tier: var(--p1); } .detail-head.P2 { --tier: var(--p2); } .detail-head.P3 { --tier: var(--p3); }
 .detail-head.SIG { --tier: var(--p2); }
 .detail-head h2 { margin: 0.15rem 0 0; font-size: 1.3rem; line-height: 1.25; overflow-wrap: break-word; }
