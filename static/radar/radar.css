@@ -358,3 +358,7 @@ a.ghost.btn { border: 1px solid var(--line); color: var(--ink); }
 .timeline .note { color: var(--ink-3); }
 .timeline .note a { color: var(--accent); text-decoration: none; }
 @media (max-width: 700px) { .timeline li { grid-template-columns: 1fr; gap: 0; } }
+/* items open their details on click */
+.card, .lines li, .rows li.has-detail { transition: background-color 0.15s, border-color 0.15s; }
+.card:hover { border-color: rgba(242, 193, 78, 0.45); background: rgba(22, 30, 52, 0.78); }
+.lines li:hover, .rows li.has-detail:hover { background: rgba(242, 193, 78, 0.06); }

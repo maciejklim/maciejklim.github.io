@@ -275,7 +275,7 @@
   }
 
   function line(i) {
-    return h("li", { class: i.tier, "data-id": i.id, title: i.title },
+    return h("li", { class: i.tier, "data-id": i.id },
       ring(i.score, "sm"),
       h("div", { class: "t" },
         h("div", { class: "lt" }, titleLink(i)),
@@ -287,7 +287,7 @@
   }
 
   function row(i) {
-    return h("li", {},
+    return h("li", { "data-id": i.id, class: "has-detail" },
       h("span", { class: `s ${i.tier}` }, i.score),
       h("a", { class: "id", href: linkFor(i), target: "_blank", rel: "noopener" }, i.id),
       h("span", { class: "t" }, i.nickname ? `${i.nickname} · ${stripVendor(i)}` : stripVendor(i)),
@@ -594,6 +594,15 @@
           !/^\d{4}-\d{2}-\d{2}$/.test(d) && !future(d) ? ` · ${ago(d)}` : "",
           /^\d{4}-\d{2}-\d{2}$/.test(d) && future(d) ? ` · in ${Math.ceil((new Date(key(d)) - Date.now()) / 864e5)}d` : "")))));
   }
+
+  // Click anywhere on an item (except its links and buttons) to open its details.
+  // Selecting text to copy doesn't count as a click.
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest(".card[data-id], .lines li[data-id], .rows li[data-id]");
+    if (!el || e.target.closest("a, button") || String(getSelection()).trim()) return;
+    const i = feed?.items.find((x) => x.id === el.dataset.id);
+    if (i) showDetail(i);
+  });
 
   function showSignal(sg) {
     const kw = matchText(`${sg.title} ${sg.text || ""}`);
