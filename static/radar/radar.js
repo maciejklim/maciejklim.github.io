@@ -481,7 +481,7 @@
   }
 
   function notifyDesktop(f) {
-    if (!load(KEY_NOTIFY, false) || !("Notification" in window) || Notification.permission !== "granted") return;
+    if (!load(KEY_NOTIFY, true) || !("Notification" in window) || Notification.permission !== "granted") return;
     if (!document.hidden) return; // the on-page popup covers it
     const n = new Notification(`${f.tier === "SIG" ? "Early signal" : f.tier}: ${f.title}`, { body: `${f.reason} · your stack: ${f.kw}`, tag: f.key });
     n.onclick = () => { window.focus(); showFinding(f); n.close(); };
@@ -504,18 +504,33 @@
     document.title = baseTitle;
   });
 
+  // Desktop alerts are on by default; the browser still asks the user once.
+  const notifySupported = "Notification" in window;
   function renderNotifyBtn() {
     const btn = $("notify");
-    const on = load(KEY_NOTIFY, false) && "Notification" in window && Notification.permission === "granted";
-    btn.textContent = on ? "Desktop alerts: on" : "Desktop alerts: off";
+    const wanted = load(KEY_NOTIFY, true);
+    const perm = notifySupported ? Notification.permission : "denied";
+    const on = wanted && perm === "granted";
+    btn.textContent = perm === "denied" && wanted ? "Desktop alerts: blocked" : `Desktop alerts: ${on ? "on" : "off"}`;
+    btn.title = perm === "denied" && wanted
+      ? "Your browser blocks notifications for this site. Allow them in the site settings (padlock icon in the address bar)."
+      : on ? "Click to turn desktop alerts off." : "Click to turn desktop alerts on.";
     btn.classList.toggle("on", on);
   }
+  async function askNotify() {
+    if (!notifySupported || Notification.permission !== "default" || !load(KEY_NOTIFY, true)) return;
+    try { await Notification.requestPermission(); } catch { /* browser refused to prompt */ }
+    renderNotifyBtn();
+  }
   $("notify").addEventListener("click", async () => {
-    if (!("Notification" in window)) return;
-    if (load(KEY_NOTIFY, false) && Notification.permission === "granted") save(KEY_NOTIFY, false);
-    else save(KEY_NOTIFY, (await Notification.requestPermission()) === "granted");
+    if (!notifySupported) return;
+    if (load(KEY_NOTIFY, true) && Notification.permission === "granted") save(KEY_NOTIFY, false);
+    else { save(KEY_NOTIFY, true); await askNotify(); }
     renderNotifyBtn();
   });
+  // Chrome and Edge allow the prompt on load. Firefox and Safari need a click, so ask on the first one.
+  askNotify();
+  document.addEventListener("click", askNotify, { once: true });
   $("refresh").addEventListener("click", () => refresh(true));
 
   // --- settings -------------------------------------------------------------
