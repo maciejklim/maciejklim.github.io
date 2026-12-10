@@ -614,7 +614,7 @@
         ctx.beginPath(); ctx.arc(n.x, n.y, 1.4 * dpr, 0, 6.28); ctx.fill();
       }
       // occasional packet travelling along a link
-      if (links.length && Math.random() < 0.02 && packets.length < 4) {
+      if (links.length && Math.random() < 0.07 && packets.length < 14) {
         const [a, b] = links[(Math.random() * links.length) | 0];
         packets.push({ a, b, p: 0 });
       }
