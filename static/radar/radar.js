@@ -226,7 +226,7 @@
   // for NemesIIS, where the CVE record only names .NET Framework.
   function hits(i) {
     const own = `${headline(i)} ${vendorProduct(i)}`.toLowerCase();
-    const text = [i.summary, ...i.news.map((n) => n.title)].join(" | ");
+    const text = [(i.summary || "").slice(0, 320), ...i.news.map((n) => n.title)].join(" | "); // the opening names the product
     const found = new Map();
     for (const m of matchers) {
       const r = m.re.exec(text);
@@ -528,8 +528,24 @@
     d.scrollTop = 0;
   }
 
+  // Long descriptions show their first ~300 characters with a Read more toggle.
+  const SUMMARY_SHORT = 300;
+  function summaryBlock(text) {
+    if (!text) return null;
+    if (text.length <= SUMMARY_SHORT + 40) return h("p", { class: "detail-summary" }, text);
+    const short = text.slice(0, SUMMARY_SHORT).replace(/\s\S*$/, "") + "…";
+    const body = h("span", {}, short);
+    const btn = h("button", { type: "button", class: "link-btn", "aria-expanded": "false" }, "Read more");
+    btn.addEventListener("click", () => {
+      const open = btn.getAttribute("aria-expanded") === "true";
+      body.textContent = open ? short : text;
+      btn.textContent = open ? "Read more" : "Show less";
+      btn.setAttribute("aria-expanded", String(!open));
+    });
+    return h("p", { class: "detail-summary" }, body, " ", btn);
+  }
+
   function showDetail(i) {
-    const kw = matchText(itemText(i));
     const facts = [
       ["CVE", ext(linkFor(i), i.id, "id")],
       ["Affects", vendorProduct(i) || "not stated yet"],
@@ -538,7 +554,6 @@
       ["Severity", i.cvss != null ? `CVSS ${i.cvss.toFixed(1)}${i.vector ? ` · ${i.vector.replace(/^CVSS:[\d.]+\//, "")}` : ""}` : "not scored yet"],
       ["EPSS", i.epss != null ? `${i.epss < 0.01 ? "<1" : Math.round(i.epss * 100)}% chance of exploitation in the next 30 days` : "not scored yet"],
       ["Published", fmtDate(i.published)],
-      ["Your stack", kw ? `matches ${kw}` : "no match (outside your stack)"],
     ];
     openDetail(
       h("div", { class: `detail-head ${i.tier}` },
@@ -547,7 +562,7 @@
           h("div", { class: "tier-label" }, i.tier === "P1" ? "PATCH NOW" : i.tier === "P2" ? "THIS WEEK" : "NEXT CYCLE"),
           h("h2", {}, headline(i)))),
       h("div", { class: "tags" }, tags(i)),
-      i.summary ? h("p", { class: "detail-summary" }, i.summary) : null,
+      summaryBlock(i.summary),
       h("dl", { class: "facts" }, ...facts.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
       timeline(i),
       h("div", { class: "detail-actions" },
@@ -607,7 +622,6 @@
   }
 
   function showSignal(sg) {
-    const kw = matchText(`${sg.title} ${sg.text || ""}`);
     openDetail(
       h("div", { class: "detail-head SIG" },
         h("div", {},
@@ -615,8 +629,7 @@
           h("h2", {}, sg.title))),
       sg.text ? h("p", { class: "detail-summary" }, sg.text) : null,
       h("dl", { class: "facts" },
-        h("dt", {}, "Source"), h("dd", {}, [sg.source, ago(sg.date)].filter(Boolean).join(" · ")),
-        h("dt", {}, "Your stack"), h("dd", {}, kw ? `matches ${kw}` : "no match")),
+        h("dt", {}, "Source"), h("dd", {}, [sg.source, ago(sg.date)].filter(Boolean).join(" · "))),
       h("div", { class: "detail-actions" }, ext(sg.url, "Read the article ↗", "primary btn")),
     );
   }

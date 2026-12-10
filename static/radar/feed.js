@@ -203,21 +203,22 @@ window.RadarFeed = (() => {
       }
     }
     out.fix = bestFix(cna.references, out.vendor);
-    out.summary = clip(out.summary, 320);
+    out.summary = clip(out.summary, 2400); // full text for the detail panel; cards shorten it
     return out;
   }
 
   async function fetchRecords(ids) {
     localStorage.removeItem("radar.records"); // older caches
     localStorage.removeItem("radar.records.v2");
-    const cache = store.get("radar.records.v3", {});
+    localStorage.removeItem("radar.records.v3"); // held 320-char summaries
+    const cache = store.get("radar.records.v4", {});
     const now = Date.now();
     const todo = ids.filter((id) => !(cache[id] && now - cache[id].at < RECORD_TTL));
     const got = await pool(todo, 8, (id) => get(CVE_ORG + id).then(parseRecord));
     todo.forEach((id, k) => { if (got[k]) cache[id] = { at: now, r: got[k] }; });
     const keep = new Set(ids);
     for (const id of Object.keys(cache)) if (!keep.has(id)) delete cache[id];
-    store.set("radar.records.v3", cache);
+    store.set("radar.records.v4", cache);
     return Object.fromEntries(ids.map((id) => [id, cache[id]?.r || {}]));
   }
 
