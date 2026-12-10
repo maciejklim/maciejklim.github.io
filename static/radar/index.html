@@ -9,7 +9,7 @@
         content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://services.nvd.nist.gov https://cveawg.mitre.org https://api.first.org https://cvefeed.io https://hn.algolia.com https://api.rss2json.com; base-uri 'none'; form-action 'none'">
   <title>Threat Radar</title>
   <link rel="icon" href="/favicon-32x32.png">
-  <link rel="stylesheet" href="radar.css?v=67">
+  <link rel="stylesheet" href="radar.css?v=68">
 </head>
 <body>
   <canvas id="sky" aria-hidden="true"></canvas>
@@ -79,6 +79,13 @@
       <h2>Everything else</h2>
       <input type="search" id="m-q" class="search" placeholder="Search your radar and every CVE: ID, vendor, product…" aria-label="Search CVEs and news" autocomplete="off" spellcheck="false">
       <button type="button" id="close-more" class="ghost">Close</button>
+      <div class="chips" id="m-chips" role="group" aria-label="Show">
+        <button type="button" data-f="all" aria-pressed="true">All</button>
+        <button type="button" data-f="now" aria-pressed="false">Patch now</button>
+        <button type="button" data-f="sig" aria-pressed="false">Early signals</button>
+        <button type="button" data-f="later" aria-pressed="false">Next cycle</button>
+        <button type="button" data-f="out" aria-pressed="false">Outside your stack</button>
+      </div>
     </div>
     <section id="m-res-wrap" hidden><h3 class="section-h" id="m-res-h">Results</h3><ul id="m-res" class="rows"></ul></section>
     <section id="m-glob-wrap" hidden><h3 class="section-h" id="m-glob-h">All CVEs on NVD</h3><ul id="m-glob" class="rows"></ul></section>
@@ -102,7 +109,7 @@
     </div>
   </dialog>
 
-  <script src="feed.js?v=67"></script>
-  <script src="radar.js?v=67"></script>
+  <script src="feed.js?v=68"></script>
+  <script src="radar.js?v=68"></script>
 </body>
 </html>

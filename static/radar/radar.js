@@ -448,15 +448,35 @@
     renderStatus();
   }
 
+  // Filter buttons: show one section at a time, or all of them.
+  let moreFilter = "all";
+  $("m-chips").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-f]");
+    if (!b) return;
+    moreFilter = b.dataset.f;
+    renderMore();
+  });
   function renderMore() {
-    $("m-now-wrap").hidden = $("m-out-wrap").hidden = false; // a search may have hidden them
+    const counts = { now: view.now.length + view.week.length, sig: view.sigs.length, later: view.later.length, out: view.outside.length };
+    $("m-chips").hidden = false;
+    for (const b of $("m-chips").querySelectorAll("button")) {
+      const f = b.dataset.f;
+      b.setAttribute("aria-pressed", String(f === moreFilter));
+      b.hidden = f !== "all" && !counts[f];
+      const label = { all: "All", now: "Patch now", sig: "Early signals", later: "Next cycle", out: "Outside your stack" }[f];
+      b.replaceChildren(label, f === "all" ? "" : h("span", { class: "n" }, counts[f]));
+    }
+    if (moreFilter !== "all" && !counts[moreFilter]) moreFilter = "all";
+    const show = (f) => (moreFilter === "all" || moreFilter === f) && counts[f] > 0;
+    $("m-now-wrap").hidden = !show("now");
     $("m-now").replaceChildren(...[...view.now, ...view.week].map(row));
-    $("m-sig-wrap").hidden = !view.sigs.length;
+    $("m-sig-wrap").hidden = !show("sig");
     $("m-sig").replaceChildren(...view.sigs.map(([sg, kw]) => h("li", {},
       h("a", { href: sg.url, target: "_blank", rel: "noopener" }, `⚡ ${sg.title}`),
       h("span", { class: "v" }, `${sg.source} · ${ago(sg.date)} · ${kw}`))));
-    $("m-later-wrap").hidden = !view.later.length;
+    $("m-later-wrap").hidden = !show("later");
     $("m-later").replaceChildren(...view.later.map(row));
+    $("m-out-wrap").hidden = !show("out");
     $("m-out-h").textContent = `Outside your stack (${view.outside.length})`;
     $("m-out").replaceChildren(...view.outside.map(row));
   }
@@ -467,8 +487,8 @@
     const q = $("m-q").value.trim().toLowerCase();
     const on = !!q && !!feed;
     $("m-res-wrap").hidden = !on;
-    for (const id of ["m-now-wrap", "m-sig-wrap", "m-later-wrap", "m-out-wrap"]) {
-      if (on) $(id).hidden = true;
+    for (const id of ["m-now-wrap", "m-sig-wrap", "m-later-wrap", "m-out-wrap", "m-chips"]) {
+      if (on) $(id).hidden = true; // searching covers every section
     }
     if (!on) { $("m-glob-wrap").hidden = true; clearTimeout(globTimer); globSeq++; renderMore(); return; }
     scheduleGlobal($("m-q").value.trim());
@@ -553,8 +573,10 @@
     const st = $("status");
     if (!feed) return;
     const min = (Date.now() - new Date(feed.generated)) / 6e4;
+    const sw = window.RadarFeed.sweepProgress(stack);
     st.textContent = (building ? "updating from sources… · " : "") +
       `feed updated ${ago(feed.generated)} · ${feed.items.length} CVEs tracked` +
+      (sw.done < sw.total ? ` · checking your stack, ${sw.done} of ${sw.total}` : "") +
       (feed.errors?.length ? ` · source errors: ${feed.errors.join("; ")}` : "");
     st.classList.toggle("stale", min > STALE_MIN || !!feed.errors?.length);
   }
@@ -1196,10 +1218,23 @@
     // cheap check: full rebuild once the feed is 15 min old, light rebuild after a sweep hit
     if (sweepDirty && !building) { sweepDirty = false; refresh(true, true); } else refresh();
   }, 60 * 1000);
-  // Stack sweep: one NVD keyword search every 20 s (NVD allows 5 per 30 s without a key).
+  // Stack sweep: one NVD keyword search whenever NVD's rate limit leaves room
+  // (feed.js keeps two of its five slots per 30 s free for refreshes and searches).
+  // New finds show up within a few seconds instead of at the next minute's check.
+  let sweeping = false, lastSweepRender = 0;
   setInterval(async () => {
-    if (building || Date.now() - lastNvdSearch < 15000) return; // a search just used NVD
-    try { if (await window.RadarFeed.sweep(stack)) sweepDirty = true; } catch { /* NVD busy: try next tick */ }
-  }, 20 * 1000);
+    if (building || sweeping || document.hidden) return;
+    sweeping = true;
+    try {
+      if (await window.RadarFeed.sweep(stack)) sweepDirty = true;
+    } catch { /* NVD busy: try next tick */ }
+    sweeping = false;
+    renderStatus();
+    if (sweepDirty && !building && Date.now() - lastSweepRender > 20000) {
+      lastSweepRender = Date.now();
+      sweepDirty = false;
+      refresh(true, true);
+    }
+  }, 4000);
   sky();
 })();

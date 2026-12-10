@@ -254,7 +254,7 @@ dialog .actions { display: flex; gap: 0.6rem; justify-content: flex-end; margin-
 dialog .actions .ghost:first-child { margin-right: auto; }
 
 .panel { width: min(1000px, 94vw); max-height: 88vh; overflow: auto; }
-.panel-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.6rem 1rem; margin-bottom: 0.4rem; }
 .search {
   flex: 1 1 auto; max-width: 28rem; font: inherit; font-size: 0.9rem; color: var(--ink);
   background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); border-radius: 8px;
@@ -429,3 +429,14 @@ a.ghost.btn { border: 1px solid var(--line); color: var(--ink); }
   .detail-head { padding-right: 0; padding-top: 2.2rem; }
 }
 @keyframes toast-up { from { opacity: 0; transform: translateY(16px); } }
+/* Everything else: filter buttons */
+.chips { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.6rem; }
+.chips button {
+  font: inherit; font-size: 0.8rem; color: var(--ink-2); cursor: pointer;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); border-radius: 999px; padding: 0.25rem 0.75rem;
+}
+.chips button:hover { border-color: rgba(242, 193, 78, 0.45); color: var(--ink); }
+.chips button[aria-pressed="true"] { background: rgba(242, 193, 78, 0.14); border-color: #f2c14e; color: #f2c14e; }
+.chips .n { margin-left: 0.4rem; font-family: var(--mono); font-size: 0.72rem; color: var(--ink-3); }
+.chips button[aria-pressed="true"] .n { color: #f2c14e; }
+.chips [hidden] { display: none; }

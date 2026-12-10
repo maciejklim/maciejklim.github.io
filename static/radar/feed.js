@@ -11,6 +11,12 @@ window.RadarFeed = (() => {
   const RECORD_TTL = 6 * 3600e3;
   const SWEEP_DAYS = 14;          // stack sweep looks back this far
   const SWEEP_TTL = 30 * 60e3;    // re-check each stack keyword every 30 min
+  // Swept first on a fresh browser: remote access, edge devices and RMM tools,
+  // where max-severity bugs get exploited fastest.
+  const SWEEP_FIRST = ["teamviewer", "anydesk", "screenconnect", "connectwise", "splashtop", "fortinet", "fortigate",
+    "fortios", "ivanti", "citrix", "netscaler", "palo alto", "globalprotect", "sonicwall", "cisco", "watchguard",
+    "sophos", "n-able", "n-central", "kaseya", "datto", "ninjaone", "syncro", "atera", "vmware", "veeam",
+    "exchange", "sharepoint", "windows", "synology", "qnap", "3cx", "moveit", "solarwinds", "f5"];
   const SOURCE_TTL = 15 * 60e3;   // reuse KEV/NVD/news between light rebuilds
 
   const NVD = "https://services.nvd.nist.gov/rest/json/cves/2.0";
@@ -78,9 +84,41 @@ window.RadarFeed = (() => {
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* quota: skip cache */ } },
   };
 
+  // --- NVD rate limit -----------------------------------------------------------
+  // NVD allows 5 requests per rolling 30 seconds without an API key. Every NVD call
+  // goes through here. Feed builds and searches wait for a free slot; the stack
+  // sweep only takes one when at least two stay free, so it can run flat out
+  // without ever delaying a refresh or a search.
+  const NVD_MAX = 5, NVD_WINDOW = 31000;
+  const nvdLog = [];
+  let nvdPauseUntil = 0;
+  const nvdUsed = () => {
+    const t = Date.now();
+    while (nvdLog.length && t - nvdLog[0] > NVD_WINDOW) nvdLog.shift();
+    return nvdLog.length;
+  };
+  async function nvdSlot() {
+    for (;;) {
+      const wait = Math.max(nvdPauseUntil - Date.now(), nvdUsed() >= NVD_MAX ? nvdLog[0] + NVD_WINDOW - Date.now() + 50 : 0);
+      if (wait <= 0) break;
+      await new Promise((r) => setTimeout(r, wait));
+    }
+    nvdLog.push(Date.now());
+  }
+  const sweepSlotFree = () => Date.now() >= nvdPauseUntil && nvdUsed() <= NVD_MAX - 3;
+  async function nvdGet(url) {
+    await nvdSlot();
+    try {
+      return await get(url, "json", 40000);
+    } catch (e) {
+      if (/HTTP (403|429|503)/.test(e.message)) nvdPauseUntil = Date.now() + 30000; // over the limit: back off
+      throw e;
+    }
+  }
+
   // --- sources --------------------------------------------------------------
   async function nvd(params) {
-    const d = await get(`${NVD}?${params}`, "json", 40000);
+    const d = await nvdGet(`${NVD}?${params}`);
     return (d.vulnerabilities || []).map((v) => v.cve);
   }
 
@@ -334,6 +372,13 @@ window.RadarFeed = (() => {
   }
 
   // Returns true when it found a CVE the page hasn't seen yet.
+  // How much of the stack has been checked at least once (fresh browsers start at 0).
+  function sweepProgress(stack) {
+    const kw = store.get("radar.sweep", {});
+    const keys = stack.filter((k) => k.length >= 2);
+    return { done: keys.filter((k) => kw[k]).length, total: keys.length };
+  }
+
   async function sweep(stack) {
     const kw = store.get("radar.sweep", {});
     const src = store.get("radar.sweepSrc", {});
@@ -344,12 +389,16 @@ window.RadarFeed = (() => {
     }
     const now = Date.now();
     const stale = (e) => !(e && now - e.at < SWEEP_TTL);
+    // Never-checked first, riskiest vendors first among them (a fresh browser
+    // finds this week's remote-access or firewall critical in the first minute).
+    const rank = (k) => { const r = SWEEP_FIRST.findIndex((x) => k.includes(x)); return r < 0 ? SWEEP_FIRST.length : r; };
     const job = [
-      ...stack.filter((k) => k.length >= 3 && stale(kw[k])).map((k) => ({ kind: "kw", key: k, at: kw[k]?.at || 0 })),
-      ...Object.keys(src).filter((s) => stale(src[s])).map((s) => ({ kind: "src", key: s, at: src[s].at || 0 })),
-    ].sort((a, b) => a.at - b.at)[0];
+      ...stack.filter((k) => k.length >= 2 && stale(kw[k])).map((k) => ({ kind: "kw", key: k, at: kw[k]?.at || 0, r: rank(k) })),
+      ...Object.keys(src).filter((s) => stale(src[s])).map((s) => ({ kind: "src", key: s, at: src[s].at || 0, r: 0 })),
+    ].sort((a, b) => a.at - b.at || a.r - b.r)[0];
     const save = () => { store.set("radar.sweep", kw); store.set("radar.sweepSrc", src); };
     if (!job) { save(); return false; }
+    if (!sweepSlotFree()) return false; // NVD is busy with a refresh or a search
 
     const before = new Set(sweepIds());
     const range = `pubStartDate=${new Date(now - SWEEP_DAYS * DAY).toISOString()}&pubEndDate=${new Date(now).toISOString()}&resultsPerPage=500`;
@@ -506,9 +555,9 @@ window.RadarFeed = (() => {
       total = cves.length;
     } else {
       const base = `${NVD}?keywordSearch=${encodeURIComponent(q)}&noRejected&resultsPerPage=20`;
-      let d = await get(base, "json", 40000);
+      let d = await nvdGet(base);
       total = d.totalResults || 0;
-      if (total > 20) d = await get(`${base}&startIndex=${total - 20}`, "json", 40000);
+      if (total > 20) d = await nvdGet(`${base}&startIndex=${total - 20}`);
       cves = (d.vulnerabilities || []).map((v) => v.cve);
     }
     const items = cves.map(fromNvd).sort((a, b) => ((a.published || "") < (b.published || "") ? 1 : -1));
@@ -614,5 +663,5 @@ window.RadarFeed = (() => {
     return { generated: now, errors, items, signals: unlinkedSignals.slice(0, 40) };
   }
 
-  return { build, sweep, lookup };
+  return { build, sweep, sweepProgress, lookup };
 })();
