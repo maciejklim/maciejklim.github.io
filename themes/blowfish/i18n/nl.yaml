@@ -30,6 +30,7 @@ article:
   zen_mode_title:
     enable: "Zen-modus inschakelen"
     disable: "Zen-modus uitschakelen"
+  opens_new_tab: "opent in een nieuw tabblad"
 
 a11y:
   title: "Toegankelijkheidsinstellingen"
@@ -88,3 +89,6 @@ cookie_notice:
   privacy_policy: "privacybeleid"
   button: "Begrepen"
   image_alt: "Cookie-pictogram"
+
+kofi:
+  support_me: "Steun mij"

@@ -27,6 +27,7 @@ article:
   related_articles: "Related"
   reply_by_email: "ইমেইলে উত্তর দিন"
   reply_to: "উত্তর: {{ .Title }}"
+  opens_new_tab: "নতুন ট্যাবে খোলে"
 
 a11y:
   title: "অ্যাক্সেসিবিলিটি সেটিংস"
@@ -82,3 +83,6 @@ cookie_notice:
   privacy_policy: "গোপনীয়তা নীতি"
   button: "বুঝেছি"
   image_alt: "কুকির আইকন"
+
+kofi:
+  support_me: "আমাকে সমর্থন করুন"

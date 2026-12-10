@@ -21,6 +21,7 @@ article:
   related_articles: "Relaterade"
   reply_by_email: "Svara via email"
   reply_to: "Svar på {{ .Title }}"
+  opens_new_tab: "öppnas i en ny flik"
 
 a11y:
   title: "Tillgänglighetsinställningar"
@@ -80,3 +81,6 @@ cookie_notice:
   privacy_policy: "integritetspolicy"
   button: "Förstått"
   image_alt: "Cookie-ikon"
+
+kofi:
+  support_me: "Stöd mig"

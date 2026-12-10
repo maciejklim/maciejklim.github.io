@@ -21,6 +21,7 @@ article:
   related_articles: "Related"
   reply_by_email: "Vastaa sähköpostitse"
   reply_to: "Vastaus: {{ .Title }}"
+  opens_new_tab: "avautuu uuteen välilehteen"
 
 a11y:
   title: "Esteettömyysasetukset"
@@ -80,3 +81,6 @@ cookie_notice:
   privacy_policy: "tietosuojaselosteemme"
   button: "Ymmärretty"
   image_alt: "Evästeen kuvake"
+
+kofi:
+  support_me: "Tue minua"

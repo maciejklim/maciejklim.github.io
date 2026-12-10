@@ -30,6 +30,7 @@ article:
   zen_mode_title:
     enable: "Activar modo zen"
     disable: "Desactivar modo zen"
+  opens_new_tab: "ábrese nunha nova lapela"
 
 a11y:
   title: "Axustes de accesibilidade"
@@ -92,3 +93,6 @@ cookie_notice:
   privacy_policy: "política de privacidade"
   button: "Entendido"
   image_alt: "Icona de cookie"
+
+kofi:
+  support_me: "Apóiame"

@@ -27,6 +27,7 @@ article:
   related_articles: "Related"
   reply_by_email: "Odgovori e-poštom"
   reply_to: "Odgovor na {{ .Title }}"
+  opens_new_tab: "otvara se u novoj kartici"
 
 a11y:
   title: "Postavke pristupačnosti"
@@ -82,3 +83,6 @@ cookie_notice:
   privacy_policy: "pravila privatnosti"
   button: "Razumijem"
   image_alt: "Ikona kolačića"
+
+kofi:
+  support_me: "Podržite me"

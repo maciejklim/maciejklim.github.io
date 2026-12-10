@@ -24,6 +24,7 @@ article:
   zen_mode_title:
     enable: "Activer le mode zen"
     disable: "Désactiver le mode zen"
+  opens_new_tab: "s'ouvre dans un nouvel onglet"
 
 a11y:
   title: "Paramètres d'accessibilité"
@@ -83,3 +84,6 @@ cookie_notice:
   privacy_policy: "politique de confidentialité"
   button: "Compris"
   image_alt: "Icône de cookie"
+
+kofi:
+  support_me: "Soutenez-moi"

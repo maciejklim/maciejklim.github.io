@@ -30,6 +30,7 @@ article:
   zen_mode_title:
     enable: "Aktiver zen mode"
     disable: "Deaktiver zen mode"
+  opens_new_tab: "åbner i en ny fane"
 
 a11y:
   title: "Tilgængelighedsindstillinger"
@@ -93,3 +94,6 @@ cookie_notice:
   privacy_policy: "privatlivspolitik"
   button: "Forstået"
   image_alt: "Cookie-ikon"
+
+kofi:
+  support_me: "Støt mig"

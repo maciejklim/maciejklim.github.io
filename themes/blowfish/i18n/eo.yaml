@@ -30,6 +30,7 @@ article:
   zen_mode_title:
     enable: "Ŝalti zen-reĝimon"
     disable: "Malŝalti zen-reĝimon"
+  opens_new_tab: "malfermiĝas en nova langeto"
 
 a11y:
   title: "Alirebleco-agordoj"
@@ -90,3 +91,6 @@ cookie_notice:
   privacy_policy: "privatecan politikon"
   button: "Komprenite"
   image_alt: "Kuketa simbolo"
+
+kofi:
+  support_me: "Subtenu min"

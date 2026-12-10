@@ -30,6 +30,7 @@ article:
   zen_mode_title:
     enable: "啟用閱讀模式"
     disable: "停用閱讀模式"
+  opens_new_tab: "在新分頁中開啟"
 
 a11y:
   title: "無障礙設定"
@@ -109,3 +110,6 @@ cookie_notice:
   privacy_policy: "隱私權政策"
   button: "了解了"
   image_alt: "Cookie 圖示"
+
+kofi:
+  support_me: "支持我"

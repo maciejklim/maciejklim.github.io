@@ -30,6 +30,7 @@ article:
   zen_mode_title:
     enable: "Gaitu zen modua"
     disable: "Desgaitu zen modua"
+  opens_new_tab: "fitxa berri batean irekitzen da"
 
 a11y:
   title: "Irisgarritasun ezarpenak"
@@ -78,3 +79,6 @@ shortcode:
 
 recent:
   show_more: "Erakutsi gehiago"
+
+kofi:
+  support_me: "Lagundu nazazu"

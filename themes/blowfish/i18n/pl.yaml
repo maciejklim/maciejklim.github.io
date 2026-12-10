@@ -27,6 +27,7 @@ article:
   related_articles: "Related"
   reply_by_email: "Odpowiedz przez email"
   reply_to: "Odpowiedź na {{ .Title }}"
+  opens_new_tab: "otwiera się w nowej karcie"
 
 a11y:
   title: "Ustawienia dostępności"
@@ -87,3 +88,6 @@ cookie_notice:
   privacy_policy: "politykę prywatności"
   button: "Rozumiem"
   image_alt: "Ikona pliku cookie"
+
+kofi:
+  support_me: "Wesprzyj mnie"
