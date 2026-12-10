@@ -36,6 +36,9 @@ body {
 #sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; }
 
 a { color: inherit; }
+body { cursor: default; } /* normal arrow over text, not the I-beam */
+a { cursor: pointer; }
+textarea, input { cursor: text; }
 button { font: inherit; color: inherit; cursor: pointer; }
 
 /* --- header ------------------------------------------------------------ */
