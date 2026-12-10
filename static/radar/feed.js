@@ -214,9 +214,12 @@ window.RadarFeed = (() => {
     const fresh = n >= 1 || (i.kev?.added || "") >= freshCut;
     const exploited = ex === "confirmed" || ex === "reported";
     if (exploited && fresh && (cvss >= 8 || n >= 2)) return "P1";
-    // Brand-new, remote, no-interaction, full-takeover bugs are P1 before anyone writes about them.
+    // Brand-new max-severity (10.0), remote, full-takeover bugs are P1 before anyone writes
+    // about them (TeamViewer, Dec 2026). 9.8s without exploitation or coverage stay in cycle,
+    // or every Patch Tuesday would flood P1.
     const newCve = (i.published || "") >= freshCut;
-    if (cvss >= 9.5 && (n >= 2 || (severeRemote && newCve))) return "P1";
+    if (cvss >= 9.5 && n >= 2) return "P1";
+    if (cvss >= 10 && severeRemote && newCve) return "P1";
     if (exploited || (cvss >= 9 && n >= 1)) return "P2";
     return "P3";
   }

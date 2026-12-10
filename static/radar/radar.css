@@ -25,6 +25,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 body {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   background: radial-gradient(120% 80% at 50% 120%, #0d2233 0%, transparent 60%),
               linear-gradient(180deg, var(--bg0), var(--bg1));
   color: var(--ink);
@@ -46,8 +47,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding: clamp(0.8rem, 2.5vh, 2rem) var(--pad) clamp(0.4rem, 1.5vh, 1rem);
 }
 
+.time { display: flex; align-items: center; gap: clamp(1rem, 2vw, 1.75rem); }
+
 .clock {
-  font-size: clamp(3rem, min(8vw, 11vh), 6.5rem);
+  font-size: clamp(2.4rem, min(5vw, 7vh), 4.2rem);
   font-weight: 200;
   letter-spacing: -0.04em;
   line-height: 0.95;
@@ -55,15 +58,24 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .clock .sec { font-size: 0.3em; color: var(--ink-3); margin-left: 0.35em; letter-spacing: 0; }
 
-.meta { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; margin-top: 0.5rem; color: var(--ink-3); font-family: var(--mono); font-size: 0.85rem; align-items: center; }
-.meta .date { font-family: var(--sans); font-size: 1.05rem; color: var(--ink-2); }
+.meta { display: flex; flex-direction: column; gap: 0.2rem; padding-left: clamp(1rem, 2vw, 1.75rem); border-left: 1px solid var(--line); color: var(--ink-3); font-family: var(--mono); font-size: 0.8rem; }
+.meta .date { font-family: var(--sans); font-size: 1.1rem; color: var(--ink-2); }
 
 
 .moon { margin: 0; text-align: center; flex: none; }
 .moon svg { width: clamp(64px, min(9vw, 12vh), 120px); height: auto; display: block; margin: 0 auto; filter: drop-shadow(0 0 24px rgba(220, 230, 255, 0.16)); }
 
 /* --- main --------------------------------------------------------------- */
-main { overflow: hidden; padding: 0 var(--pad); }
+/* Top 5 on the left (half width), minor items dense on the right, sky between. */
+main {
+  display: grid;
+  grid-template-columns: minmax(0, max(50vw, 620px)) minmax(0, 1fr);
+  gap: clamp(1.5rem, 5vw, 6rem);
+  overflow: hidden;
+  padding: 0.4rem var(--pad) 0;
+}
+.col-main, .col-minor { min-height: 0; overflow: hidden; }
+.col-minor { justify-self: end; width: min(100%, 520px); }
 
 .section-h {
   font-size: 0.78rem;
@@ -79,14 +91,14 @@ main { overflow: hidden; padding: 0 var(--pad); }
 .section-h .hint { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .count { color: var(--ink-2); }
 
-.cards { display: grid; gap: 0.6rem; }
+.cards { display: grid; gap: 0.5rem; }
 
 .card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.15rem 1.25rem;
   align-items: center;
-  padding: 0.75rem 1.2rem 0.8rem;
+  padding: 0.6rem 1.1rem 0.65rem;
   background: var(--card);
   border: 1px solid var(--line);
   border-left: 4px solid var(--tier, var(--p1));
@@ -95,6 +107,7 @@ main { overflow: hidden; padding: 0 var(--pad); }
   --tier: var(--p1);
   box-shadow: 0 10px 40px -24px rgba(255, 77, 94, 0.6);
 }
+.card.P2 { --tier: var(--p2); box-shadow: 0 10px 40px -24px rgba(255, 181, 71, 0.45); }
 .card h3 {
   margin: 0;
   font-size: clamp(1.35rem, 2.2vw, 2rem);
@@ -137,15 +150,20 @@ main { overflow: hidden; padding: 0 var(--pad); }
 .lines { list-style: none; margin: 0; padding: 0; }
 .lines li {
   display: grid;
-  grid-template-columns: 2.4rem minmax(0, 1fr) auto;
-  gap: 0.9rem;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  gap: 0.6rem;
   align-items: baseline;
-  padding: 0.4rem 0.2rem;
+  padding: 0.28rem 0.1rem;
   border-bottom: 1px solid var(--line);
+  font-size: 0.85rem;
 }
+.lines { margin: 0; }
 .lines .s { font-family: var(--mono); font-weight: 600; color: var(--p2); }
-.lines .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 1.05rem; }
-.lines .t small { color: var(--ink-3); font-size: 0.85rem; margin-left: 0.6rem; }
+.lines .P1 .s { color: var(--p1); }
+.lines .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
+.lines .t small { color: var(--ink-3); font-size: 0.75rem; margin-left: 0.5rem; }
+.lines .P3 .s { color: var(--p3); }
+.lines .tag { font-size: 0.68rem; padding: 0.05rem 0.4rem; }
 .lines .tags { margin: 0; flex-wrap: nowrap; }
 
 .overflow { margin-top: 0.7rem; }
@@ -156,7 +174,9 @@ footer {
   padding: 0.5rem var(--pad) 0.7rem;
   font-family: var(--mono); font-size: 0.75rem; color: var(--ink-3);
 }
-#status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.foot-left { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; flex: 1 1 0; }
+#status, .sources { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sources { font-size: 0.68rem; color: var(--ink-3); opacity: 0.75; }
 #status.stale { color: var(--p2); }
 .foot-btns { display: flex; gap: 0.4rem; flex: none; }
 #notify.on { border-color: var(--ok); color: var(--ok); }
@@ -228,6 +248,11 @@ dialog .actions .ghost:first-child { margin-right: auto; }
 
 .card.flash, .lines li.flash { animation: card-flash 1.4s ease-out 2; }
 @keyframes card-flash { 30% { box-shadow: 0 0 0 3px var(--p1), 0 0 50px -10px var(--p1); } }
+
+@media (max-width: 1000px) {
+  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .col-minor { justify-self: stretch; width: auto; }
+}
 
 @media (max-width: 760px) {
   .moon { display: none; }

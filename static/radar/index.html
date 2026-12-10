@@ -9,7 +9,7 @@
         content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://services.nvd.nist.gov https://cveawg.mitre.org https://api.first.org https://cvefeed.io https://hn.algolia.com https://api.rss2json.com; base-uri 'none'; form-action 'none'">
   <title>Radar</title>
   <link rel="icon" href="/favicon-32x32.png">
-  <link rel="stylesheet" href="radar.css">
+  <link rel="stylesheet" href="radar.css?v=5">
 </head>
 <body>
   <canvas id="sky" aria-hidden="true"></canvas>
@@ -28,17 +28,21 @@
   </header>
 
   <main id="main">
-    <h2 class="section-h">Patch now <span id="now-count" class="count"></span></h2>
-    <div id="now" class="cards"></div>
-    <div id="week-wrap" hidden>
-      <h2 class="section-h">This week <span id="week-count" class="count"></span></h2>
+    <section class="col-main">
+      <div id="now" class="cards"></div>
+      <button id="overflow" type="button" class="ghost overflow" hidden></button>
+    </section>
+    <aside class="col-minor">
       <ul id="week-list" class="lines"></ul>
-    </div>
-    <button id="overflow" type="button" class="ghost overflow" hidden></button>
+      <button id="overflow-minor" type="button" class="ghost overflow" hidden></button>
+    </aside>
   </main>
 
   <footer>
-    <span id="status">loading feed from sources…</span>
+    <span class="foot-left">
+      <span id="status">loading feed from sources…</span>
+      <span class="sources" title="News: cvefeed.io, Hacker News, The Hacker News, BleepingComputer, Dark Reading, SecurityWeek, The Register, Help Net Security, Krebs on Security">Sources: NVD + CISA KEV · CVE.org (CNA, CISA ADP) · FIRST EPSS · 9 security news feeds</span>
+    </span>
     <span class="foot-btns">
       <button id="open-more" type="button" class="ghost">More</button>
       <button id="refresh" type="button" class="ghost">Refresh</button>
@@ -74,7 +78,7 @@
     </div>
   </dialog>
 
-  <script src="feed.js"></script>
-  <script src="radar.js"></script>
+  <script src="feed.js?v=3"></script>
+  <script src="radar.js?v=3"></script>
 </body>
 </html>

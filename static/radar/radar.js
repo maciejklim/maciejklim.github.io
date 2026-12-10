@@ -173,10 +173,10 @@
   }
 
   function card(i) {
-    return h("article", { class: "card", "data-id": i.id },
+    return h("article", { class: `card ${i.tier}`, "data-id": i.id },
       h("h3", { title: i.title }, headline(i)),
       h("div", { class: "side" },
-        h("span", { class: "tier-label" }, h("b", {}, i.score), "PATCH NOW"),
+        h("span", { class: "tier-label" }, h("b", {}, i.score), i.tier === "P1" ? "PATCH NOW" : "THIS WEEK"),
         h("button", { type: "button", class: "ghost done-btn", title: "Mark patched", onclick: () => markPatched(i.id) },
           patched.has(i.id) ? "Undo" : "Patched ✓"),
       ),
@@ -187,10 +187,10 @@
   }
 
   function line(i) {
-    return h("li", { "data-id": i.id, title: i.title },
+    return h("li", { class: i.tier, "data-id": i.id, title: i.title },
       h("span", { class: "s" }, i.score),
       h("span", { class: "t" }, headline(i), h("small", {}, i.nickname ? stripVendor(i) : i.id)),
-      h("span", { class: "tags" }, tags(i, 3)),
+      h("span", { class: "tags" }, tags(i, 2)),
     );
   }
 
@@ -203,29 +203,30 @@
     );
   }
 
-  // Hide whatever doesn't fit in the viewport and offer it behind "+N more".
-  function fit() {
-    const main = $("main");
-    const over = $("overflow");
-    const items = [...main.querySelectorAll(".card, .lines li")];
+  // Hide whatever doesn't fit its column and offer it behind "+N more" (More panel).
+  function fitColumn(col, selector, btn) {
+    const items = [...col.querySelectorAll(selector)];
     items.forEach((el) => (el.hidden = false));
-    $("week-wrap").hidden = !$("week-list").children.length;
-    over.hidden = true;
-    const limit = () => main.getBoundingClientRect().bottom - 4;
-    let hiddenCount = 0;
+    btn.hidden = true;
+    const limit = col.getBoundingClientRect().bottom - 4;
+    let hidden = 0;
     for (let k = items.length - 1; k >= 0; k--) {
       const last = items.filter((el) => !el.hidden).pop();
-      const bottom = Math.max(last?.getBoundingClientRect().bottom || 0, over.hidden ? 0 : over.getBoundingClientRect().bottom);
-      if (bottom <= limit()) break;
+      const bottom = Math.max(last?.getBoundingClientRect().bottom || 0, btn.hidden ? 0 : btn.getBoundingClientRect().bottom);
+      if (bottom <= limit) break;
       items[k].hidden = true;
-      hiddenCount++;
-      over.hidden = false;
-      over.textContent = `+${hiddenCount} more`;
+      btn.hidden = false;
+      btn.textContent = `+${++hidden} more`;
     }
-    if (![...$("week-list").children].some((li) => !li.hidden)) $("week-wrap").hidden = true;
+  }
+  function fit() {
+    fitColumn(document.querySelector(".col-main"), ".card", $("overflow"));
+    fitColumn(document.querySelector(".col-minor"), ".lines li", $("overflow-minor"));
   }
   addEventListener("resize", () => feed && fit());
 
+  const TOP_N = 5;
+  const MINOR_N = 12;
   let view = { now: [], week: [], later: [], outside: [], sigs: [] };
 
   function render() {
@@ -239,12 +240,15 @@
     }
     view.sigs = (feed.signals || []).map((sg) => [sg, matchText(`${sg.title} ${sg.text}`)]).filter(([, kw]) => kw);
 
-    $("now").replaceChildren(...(view.now.length
-      ? view.now.map(card)
-      : [h("div", { class: "empty" }, h("strong", {}, "Nothing to patch now."), " Go do something proactive.")]));
-    $("now-count").textContent = view.now.length || "";
-    $("week-list").replaceChildren(...view.week.map(line));
-    $("week-count").textContent = view.week.length || "";
+    // Top 5 in large type (P1 first, then P2, each by score); the rest as small lines.
+    const ranked = [...view.now, ...view.week];
+    $("now").replaceChildren(...(ranked.length
+      ? ranked.slice(0, TOP_N).map(card)
+      : [h("div", { class: "empty" }, h("strong", {}, "Nothing to patch."), " Go do something proactive.")]));
+    // Right column: the rest of P1/P2, then next-cycle items on your stack.
+    // Capped so it stays a glance, not a list; everything else is in More.
+    const minor = [...ranked.slice(TOP_N), ...view.later.filter((i) => i.title !== i.id)].slice(0, MINOR_N);
+    $("week-list").replaceChildren(...minor.map(line));
     fit();
 
     baseTitle = view.now.length ? `(${view.now.length}) P1 · Radar` : "Radar";
@@ -266,6 +270,7 @@
   const openMore = () => { renderMore(); $("more").showModal(); };
   $("open-more").addEventListener("click", openMore);
   $("overflow").addEventListener("click", openMore);
+  $("overflow-minor").addEventListener("click", openMore);
   $("close-more").addEventListener("click", () => $("more").close());
 
   function renderStatus() {
