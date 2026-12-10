@@ -397,7 +397,6 @@
     e.preventDefault();
     openMore("");
   });
-  $("open-more").addEventListener("click", () => openMore());
   $("overflow").addEventListener("click", () => openMore());
   $("overflow-minor").addEventListener("click", () => openMore());
   $("close-more").addEventListener("click", () => $("more").close());

@@ -9,7 +9,7 @@
         content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://services.nvd.nist.gov https://cveawg.mitre.org https://api.first.org https://cvefeed.io https://hn.algolia.com https://api.rss2json.com; base-uri 'none'; form-action 'none'">
   <title>Threat Radar</title>
   <link rel="icon" href="/favicon-32x32.png">
-  <link rel="stylesheet" href="radar.css?v=54">
+  <link rel="stylesheet" href="radar.css?v=55">
 </head>
 <body>
   <canvas id="sky" aria-hidden="true"></canvas>
@@ -61,11 +61,8 @@
       <span class="sources" title="News: cvefeed.io, Hacker News, The Hacker News, BleepingComputer, Dark Reading, SecurityWeek, The Register, Help Net Security, Krebs on Security">Sources: NVD · CISA · CVE.org · 9 security news feeds</span>
     </span>
     <span class="foot-btns">
-      <button id="open-search" type="button" class="ghost icon-btn" title="Search CVEs and news ( / )" aria-label="Search">
+      <button id="open-search" type="button" class="ghost icon-btn" title="Search and browse everything ( / )" aria-label="Search and browse everything">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
-      </button>
-      <button id="open-more" type="button" class="ghost icon-btn" title="More: everything on your stack" aria-label="More">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
       </button>
       <button id="refresh" type="button" class="ghost icon-btn" title="Refresh now" aria-label="Refresh">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" /><path d="M20 4v5h-5" /></svg>
@@ -104,7 +101,7 @@
     </div>
   </dialog>
 
-  <script src="feed.js?v=54"></script>
-  <script src="radar.js?v=54"></script>
+  <script src="feed.js?v=55"></script>
+  <script src="radar.js?v=55"></script>
 </body>
 </html>
