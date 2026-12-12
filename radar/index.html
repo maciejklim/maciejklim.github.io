@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://services.nvd.nist.gov https://cveawg.mitre.org https://api.first.org https://cvefeed.io https://hn.algolia.com https://api.rss2json.com; base-uri 'none'; form-action 'none'">
+  <title>Threat Radar</title>
+  <link rel="icon" href="/favicon-32x32.png">
+  <link rel="stylesheet" href="radar.css?v=83">
+  <!-- open connections to the data sources while the page loads -->
+  <link rel="preconnect" href="https://services.nvd.nist.gov">
+  <link rel="preconnect" href="https://cveawg.mitre.org">
+  <link rel="preconnect" href="https://api.first.org">
+  <link rel="preconnect" href="https://api.rss2json.com">
+</head>
+<body>
+  <canvas id="sky" aria-hidden="true"></canvas>
+
+  <header class="top">
+    <div class="time">
+      <a class="brand" href="/" title="maciejklim.github.io" aria-label="Threat Radar, back to homepage">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="14" />
+          <circle cx="16" cy="16" r="9" />
+          <circle cx="16" cy="16" r="4" />
+          <path class="sweep" d="M16 16 L16 2 A14 14 0 0 1 29.3 11.7 Z" />
+          <circle class="blip" cx="23" cy="9" r="1.8" />
+        </svg>
+        <span class="brand-name"><b>Threat</b><span>Radar</span></span>
+      </a>
+      <div class="clock"><span id="hm">--:--</span><span id="sec" class="sec">--</span></div>
+      <div class="meta">
+        <span id="date" class="date"></span>
+        <span id="utc"></span>
+      </div>
+    </div>
+    <figure class="moon">
+      <svg id="moon" viewBox="0 0 200 200" role="img"></svg>
+    </figure>
+  </header>
+
+  <main id="main">
+    <section class="col-main">
+      <div id="now" class="cards"></div>
+      <button id="overflow" type="button" class="ghost overflow" hidden></button>
+    </section>
+    <aside class="col-minor">
+      <section id="emerging" class="emerging" hidden>
+        <h2 class="section-h">Emerging threats <span class="hint">no CVE yet</span></h2>
+        <ul id="emerging-list" class="lines"></ul>
+        <button id="emerging-more" type="button" class="ghost overflow" hidden></button>
+      </section>
+      <h2 id="week-h" class="section-h week-h" hidden>More to patch <span class="hint">most urgent first</span></h2>
+      <ul id="week-list" class="lines"></ul>
+      <button id="overflow-minor" type="button" class="ghost overflow" hidden></button>
+    </aside>
+  </main>
+
+  <footer>
+    <span class="foot-left">
+      <span id="status">loading feed from sources…</span>
+      <span class="legend">
+        <span><b>Score</b> patch urgency, 0–100</span>
+        <span><b>CVSS</b> CVE's severity score, 0–10 (9+ is critical)</span>
+        <span><b>EPSS</b> predicted chance attackers exploit it in the next 30 days</span>
+        <span><b>Exploited</b> CISA confirms attackers are using it</span>
+        <span><b>Outlets</b> news sites covering it</span>
+      </span>
+      <span class="sources" title="News: cvefeed.io, Hacker News, The Hacker News, BleepingComputer, Dark Reading, SecurityWeek, The Register, Help Net Security, Krebs on Security">Sources: NVD · CISA · CVE.org · 9 security news feeds</span>
+    </span>
+    <span class="foot-btns">
+      <button id="open-search" type="button" class="ghost icon-btn" title="Search and browse everything ( / )" aria-label="Search and browse everything">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+      </button>
+      <button id="refresh" type="button" class="ghost icon-btn" title="Refresh now" aria-label="Refresh">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" /><path d="M20 4v5h-5" /></svg>
+      </button>
+      <button id="notify" type="button" class="ghost">Desktop alerts: off</button>
+      <button id="open-settings" type="button" class="ghost">Stack</button>
+    </span>
+  </footer>
+
+  <div id="toasts" class="toasts" aria-live="assertive"></div>
+
+  <dialog id="more" class="panel">
+    <div class="panel-head">
+      <h2>Everything else</h2>
+      <input type="search" id="m-q" class="search" placeholder="Search your radar and every CVE: ID, vendor, product…" aria-label="Search CVEs and news" autocomplete="off" spellcheck="false">
+      <button type="button" id="close-more" class="ghost">Close</button>
+      <div class="chips" id="m-chips" role="group" aria-label="Show">
+        <button type="button" data-f="all" aria-pressed="true">All</button>
+        <button type="button" data-f="now" aria-pressed="false">Patch now</button>
+        <button type="button" data-f="sig" aria-pressed="false">Emerging threats</button>
+        <button type="button" data-f="later" aria-pressed="false">Next cycle</button>
+        <button type="button" data-f="out" aria-pressed="false">Outside your stack</button>
+      </div>
+    </div>
+    <section id="m-res-wrap" hidden><h3 class="section-h" id="m-res-h">Results</h3><ul id="m-res" class="rows"></ul></section>
+    <section id="m-glob-wrap" hidden><h3 class="section-h" id="m-glob-h">All CVEs on NVD</h3><ul id="m-glob" class="rows"></ul></section>
+    <section id="m-now-wrap"><h3 class="section-h">Patch now and this week</h3><ul id="m-now" class="rows"></ul></section>
+    <section id="m-sig-wrap"><h3 class="section-h">Emerging threats <span class="hint">no CVE yet</span></h3><ul id="m-sig" class="rows sig"></ul></section>
+    <section id="m-later-wrap"><h3 class="section-h">Next cycle</h3><ul id="m-later" class="rows"></ul></section>
+    <section id="m-out-wrap"><h3 class="section-h" id="m-out-h">Outside your stack</h3><ul id="m-out" class="rows"></ul></section>
+  </dialog>
+
+  <dialog id="detail" class="panel detail" aria-label="Details"></dialog>
+
+  <dialog id="settings">
+    <div>
+      <h2>Your stack</h2>
+      <p>One product or vendor per line. Saved only in this browser.</p>
+      <textarea id="stack" rows="14" spellcheck="false"></textarea>
+      <div class="actions">
+        <button type="button" id="cancel" class="ghost">Cancel</button>
+        <button type="button" id="save" class="primary">Save</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="feed.js?v=83"></script>
+  <script src="radar.js?v=83"></script>
+</body>
+</html>
