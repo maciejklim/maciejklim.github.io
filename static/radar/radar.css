@@ -293,10 +293,12 @@ dialog .actions .ghost:first-child { margin-right: auto; }
 
 /* --- alert popups --------------------------------------------------------- */
 .toasts {
-  position: fixed; bottom: 1rem; left: 1.25rem; z-index: 50; /* bottom left, over the status line */
-  display: flex; flex-direction: column; gap: 0.6rem;
-  width: min(380px, calc(100vw - 2.5rem));
+  /* a row along the bottom from the left, over the status line; extras wrap upward */
+  position: fixed; bottom: 1rem; left: 1.25rem; right: 1.25rem; z-index: 50;
+  display: flex; flex-wrap: wrap-reverse; align-items: flex-end; gap: 0.6rem;
+  pointer-events: none; /* the empty part of the row mustn't block the footer buttons */
 }
+.toasts > * { pointer-events: auto; flex: none; width: min(340px, calc(100vw - 2.5rem)); }
 .toast {
   --t: var(--accent);
   position: relative; cursor: pointer;
@@ -408,7 +410,8 @@ a.ghost.btn { border: 1px solid var(--line); color: var(--ink); }
   html, body { height: 100svh; overscroll-behavior: none; overflow-x: clip; }
   body { touch-action: pan-y pinch-zoom; }
   /* popups span the screen and slide up, never in from past the right edge */
-  .toasts { left: 0.75rem; right: 0.75rem; width: auto; bottom: calc(1rem + env(safe-area-inset-bottom)); }
+  .toasts { left: 0.75rem; right: 0.75rem; bottom: calc(1rem + env(safe-area-inset-bottom)); flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+  .toasts > * { width: auto; }
   .toast { animation-name: toast-up; }
   .toast.P1 { animation-name: toast-up, toast-pulse; }
   .toast.out { transform: translateY(12px); }
