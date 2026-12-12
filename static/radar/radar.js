@@ -416,12 +416,14 @@
   }
 
   // Hide whatever doesn't fit its column and offer it behind "+N more" (More panel).
-  function fitColumn(col, selector, btn) {
+  // extra: items already left out; reserve: room to keep free below for what comes next.
+  function fitColumn(col, selector, btn, extra = 0, reserve = 0) {
     const items = [...col.querySelectorAll(selector)];
     items.forEach((el) => (el.hidden = false));
-    btn.hidden = true;
-    const limit = col.getBoundingClientRect().bottom - 4;
-    let hidden = 0;
+    btn.hidden = !extra;
+    btn.textContent = `+${extra} more`;
+    const limit = col.getBoundingClientRect().bottom - 4 - reserve;
+    let hidden = extra;
     for (let k = items.length - 1; k >= 0; k--) {
       const last = items.filter((el) => !el.hidden).pop();
       const bottom = Math.max(last?.getBoundingClientRect().bottom || 0, btn.hidden ? 0 : btn.getBoundingClientRect().bottom);
@@ -433,9 +435,29 @@
   }
   function fit() {
     fitColumn(document.querySelector(".col-main"), ".card", $("overflow"));
-    fitColumn(document.querySelector(".col-minor"), ".lines li", $("overflow-minor"));
+    const minor = document.querySelector(".col-minor");
+    // Short screens: emerging threats that don't fit move behind their own "+N more",
+    // leaving room for the "+N more" that opens everything else (phones have no footer).
+    const reserve = $("week-list").children.length ? 56 : 0;
+    fitColumn(minor, "#emerging-list li", $("emerging-more"), Math.max(0, view.sigs.length - $("emerging-list").children.length), reserve);
+    fitColumn(minor, "#week-list li", $("overflow-minor"));
   }
   addEventListener("resize", () => feed && fit());
+
+  // Emerging threats: news of attacks on your stack that has no CVE yet, newest first.
+  function sigLine([sg, kw]) {
+    return h("li", { class: "sig", "data-sig": sg.url },
+      h("span", { class: "bolt", "aria-hidden": "true" }, "⚡"),
+      h("div", { class: "t" },
+        h("div", { class: "lt" }, sg.title),
+        h("div", { class: "lm" }, h("span", {}, [sg.source, ago(sg.date)].filter(Boolean).join(" · ")), h("span", { class: "kw" }, kw))));
+  }
+  function renderEmerging() {
+    const cap = matchMedia("(max-width: 760px)").matches ? 2 : 3;
+    const sigs = [...view.sigs].sort(([a], [b]) => new Date(b.date) - new Date(a.date));
+    $("emerging").hidden = !sigs.length;
+    $("emerging-list").replaceChildren(...sigs.slice(0, cap).map(sigLine));
+  }
 
   const TOP_N = 5;
   const MINOR_N = 12;
@@ -461,6 +483,7 @@
     // Capped so it stays a glance, not a list; everything else is in More.
     const minor = [...ranked.slice(TOP_N), ...view.later.filter((i) => i.title !== i.id)].slice(0, MINOR_N);
     $("week-list").replaceChildren(...minor.map(line));
+    renderEmerging();
     fit();
 
     baseTitle = view.now.length ? `(${view.now.length}) P1 · Threat Radar` : "Threat Radar";
@@ -483,7 +506,7 @@
       const f = b.dataset.f;
       b.setAttribute("aria-pressed", String(f === moreFilter));
       b.hidden = f !== "all" && !counts[f];
-      const label = { all: "All", now: "Patch now", sig: "Early signals", later: "Next cycle", out: "Outside your stack" }[f];
+      const label = { all: "All", now: "Patch now", sig: "Emerging threats", later: "Next cycle", out: "Outside your stack" }[f];
       b.replaceChildren(label, f === "all" ? "" : h("span", { class: "n" }, counts[f]));
     }
     if (moreFilter !== "all" && !counts[moreFilter]) moreFilter = "all";
@@ -605,6 +628,7 @@
   });
   $("overflow").addEventListener("click", () => openMore());
   $("overflow-minor").addEventListener("click", () => openMore());
+  $("emerging-more").addEventListener("click", () => { moreFilter = "sig"; openMore(); });
   $("close-more").addEventListener("click", () => $("more").close());
 
   function renderStatus() {
@@ -698,7 +722,7 @@
     fresh.slice(0, 2).forEach(toast);
     if (fresh.length > 2) toast({ tier: "INFO", title: `+${fresh.length - 2} more new findings`, reason: "Open More to see them.", key: "more" });
     fresh.forEach(notifyDesktop);
-    if (fresh.length && document.hidden) { hiddenNew.push(...fresh); flagTitle(); }
+    if (fresh.length && (document.hidden || !document.hasFocus())) { hiddenNew.push(...fresh); flagTitle(); }
   }
 
   // Clicking an alert opens the full story: what it is, why it's urgent, where the fix is.
@@ -914,6 +938,12 @@
   // Click anywhere on an item (except its links and buttons) to open its details.
   // Selecting text to copy doesn't count as a click.
   document.addEventListener("click", (e) => {
+    const sigEl = e.target.closest(".lines li[data-sig]");
+    if (sigEl && !String(getSelection()).trim()) {
+      const sg = (feed?.signals || []).find((x) => x.url === sigEl.dataset.sig);
+      if (sg) showSignal(sg);
+      return;
+    }
     const el = e.target.closest(".card[data-id], .lines li[data-id], .rows li[data-id]");
     if (!el || e.target.closest("a, button") || String(getSelection()).trim()) return;
     const i = feed?.items.find((x) => x.id === el.dataset.id) || globalHits.get(el.dataset.id);
@@ -960,7 +990,9 @@
 
   function notifyDesktop(f) {
     if (!load(KEY_NOTIFY, true) || !("Notification" in window) || Notification.permission !== "granted") return;
-    if (!document.hidden) return; // the on-page popup covers it
+    // Only skip when you're looking at the page: the on-page popup covers it then.
+    // document.hidden alone misses a visible window behind another app.
+    if (!document.hidden && document.hasFocus()) return;
     const n = new Notification(`${f.tier === "SIG" ? "Early signal" : f.tier}: ${f.title}`, { body: `${f.reason} · your stack: ${f.kw}`, tag: f.key });
     n.onclick = () => { window.focus(); showFinding(f); n.close(); };
   }
@@ -974,13 +1006,15 @@
       document.title = on ? `⚠ ${hiddenNew.length} new · Threat Radar` : baseTitle;
     }, 1200);
   }
-  document.addEventListener("visibilitychange", () => {
+  const clearFlag = () => {
     if (document.hidden || !titleTimer) return;
     clearInterval(titleTimer);
     titleTimer = null;
     hiddenNew.length = 0;
     document.title = baseTitle;
-  });
+  };
+  document.addEventListener("visibilitychange", clearFlag);
+  addEventListener("focus", clearFlag);
 
   // Desktop alerts are on by default; the browser still asks the user once.
   // Phone browsers can't show page notifications (Android needs a service worker,

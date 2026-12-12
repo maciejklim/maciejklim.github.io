@@ -198,6 +198,16 @@ main {
 
 .overflow { margin-top: 0.7rem; }
 
+/* Emerging threats: top of the right column, above the minor items */
+.emerging { margin-bottom: 1rem; }
+.emerging .section-h { margin-top: 0.2rem; color: var(--p2); }
+.emerging .section-h .hint { color: var(--ink-3); }
+.emerging .overflow { margin-top: 0.4rem; }
+.lines li.sig { cursor: pointer; }
+.lines li.sig .bolt { width: 1.75rem; text-align: center; font-size: 1.05rem; }
+.lines li.sig .kw { font-family: var(--mono); color: var(--p2); }
+.lines li.sig:hover .lt { color: #f2c14e; }
+
 /* --- footer -------------------------------------------------------------- */
 footer {
   display: flex; justify-content: space-between; align-items: center; gap: 1rem;
@@ -425,6 +435,7 @@ a.ghost.btn { border: 1px solid var(--line); color: var(--ink); }
   .rows li .v { grid-area: v; justify-self: end; }
   .rows li .t { grid-area: t; }
   .rows.sig li, .rows li.sig { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+  .rows.sig li > *, .rows li.sig > * { grid-area: auto; } /* the CVE row areas above would squeeze the headline */
   /* detail panel: room for Share and Close above the title */
   .detail-head { padding-right: 0; padding-top: 2.2rem; }
 }

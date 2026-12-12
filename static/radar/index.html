@@ -9,7 +9,7 @@
         content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://services.nvd.nist.gov https://cveawg.mitre.org https://api.first.org https://cvefeed.io https://hn.algolia.com https://api.rss2json.com; base-uri 'none'; form-action 'none'">
   <title>Threat Radar</title>
   <link rel="icon" href="/favicon-32x32.png">
-  <link rel="stylesheet" href="radar.css?v=72">
+  <link rel="stylesheet" href="radar.css?v=76">
   <!-- open connections to the data sources while the page loads -->
   <link rel="preconnect" href="https://services.nvd.nist.gov">
   <link rel="preconnect" href="https://cveawg.mitre.org">
@@ -48,6 +48,11 @@
       <button id="overflow" type="button" class="ghost overflow" hidden></button>
     </section>
     <aside class="col-minor">
+      <section id="emerging" class="emerging" hidden>
+        <h2 class="section-h">Emerging threats <span class="hint">on your stack, no CVE yet</span></h2>
+        <ul id="emerging-list" class="lines"></ul>
+        <button id="emerging-more" type="button" class="ghost overflow" hidden></button>
+      </section>
       <ul id="week-list" class="lines"></ul>
       <button id="overflow-minor" type="button" class="ghost overflow" hidden></button>
     </aside>
@@ -87,7 +92,7 @@
       <div class="chips" id="m-chips" role="group" aria-label="Show">
         <button type="button" data-f="all" aria-pressed="true">All</button>
         <button type="button" data-f="now" aria-pressed="false">Patch now</button>
-        <button type="button" data-f="sig" aria-pressed="false">Early signals</button>
+        <button type="button" data-f="sig" aria-pressed="false">Emerging threats</button>
         <button type="button" data-f="later" aria-pressed="false">Next cycle</button>
         <button type="button" data-f="out" aria-pressed="false">Outside your stack</button>
       </div>
@@ -95,7 +100,7 @@
     <section id="m-res-wrap" hidden><h3 class="section-h" id="m-res-h">Results</h3><ul id="m-res" class="rows"></ul></section>
     <section id="m-glob-wrap" hidden><h3 class="section-h" id="m-glob-h">All CVEs on NVD</h3><ul id="m-glob" class="rows"></ul></section>
     <section id="m-now-wrap"><h3 class="section-h">Patch now and this week</h3><ul id="m-now" class="rows"></ul></section>
-    <section id="m-sig-wrap"><h3 class="section-h">Early signals <span class="hint">on your stack, no CVE yet</span></h3><ul id="m-sig" class="rows sig"></ul></section>
+    <section id="m-sig-wrap"><h3 class="section-h">Emerging threats <span class="hint">on your stack, no CVE yet</span></h3><ul id="m-sig" class="rows sig"></ul></section>
     <section id="m-later-wrap"><h3 class="section-h">Next cycle</h3><ul id="m-later" class="rows"></ul></section>
     <section id="m-out-wrap"><h3 class="section-h" id="m-out-h">Outside your stack</h3><ul id="m-out" class="rows"></ul></section>
   </dialog>
@@ -114,7 +119,7 @@
     </div>
   </dialog>
 
-  <script src="feed.js?v=72"></script>
-  <script src="radar.js?v=72"></script>
+  <script src="feed.js?v=76"></script>
+  <script src="radar.js?v=76"></script>
 </body>
 </html>
