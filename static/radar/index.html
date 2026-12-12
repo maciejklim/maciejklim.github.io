@@ -9,7 +9,7 @@
         content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://services.nvd.nist.gov https://cveawg.mitre.org https://api.first.org https://cvefeed.io https://hn.algolia.com https://api.rss2json.com; base-uri 'none'; form-action 'none'">
   <title>Threat Radar</title>
   <link rel="icon" href="/favicon-32x32.png">
-  <link rel="stylesheet" href="radar.css?v=80">
+  <link rel="stylesheet" href="radar.css?v=81">
   <!-- open connections to the data sources while the page loads -->
   <link rel="preconnect" href="https://services.nvd.nist.gov">
   <link rel="preconnect" href="https://cveawg.mitre.org">
@@ -84,7 +84,6 @@
   </footer>
 
   <div id="toasts" class="toasts" aria-live="assertive"></div>
-  <div id="toasts-sig" class="toasts left" aria-live="assertive"></div>
 
   <dialog id="more" class="panel">
     <div class="panel-head">
@@ -121,7 +120,7 @@
     </div>
   </dialog>
 
-  <script src="feed.js?v=80"></script>
-  <script src="radar.js?v=80"></script>
+  <script src="feed.js?v=81"></script>
+  <script src="radar.js?v=81"></script>
 </body>
 </html>

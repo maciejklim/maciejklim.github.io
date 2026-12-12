@@ -400,9 +400,8 @@
       h("div", { class: "t" },
         h("div", { class: "lt" }, headline(i)),
         h("div", { class: "lm" },
-          impact(i) ? h("span", {}, impact(i)) : null,
           h("span", { class: "nowrap id" }, i.id),
-          tags(i, 3))),
+          tags(i).filter((t) => /^(CVSS|EPSS)/.test(t.textContent)))),
     );
   }
 
@@ -434,8 +433,6 @@
     }
   }
   function fit() {
-    const foot = document.querySelector("footer").getBoundingClientRect().height;
-    document.documentElement.style.setProperty("--foot-h", `${Math.round(foot)}px`);
     fitColumn(document.querySelector(".col-main"), ".card", $("overflow"));
     const minor = document.querySelector(".col-minor");
     // Short screens: emerging threats that don't fit move behind their own "+N more",
@@ -987,9 +984,7 @@
       h("div", { class: "toast-title" }, f.title),
       h("div", { class: "toast-reason" }, f.reason),
     );
-    // Early signals pop up bottom left, patch-now bottom right; phones stack them all at the bottom.
-    const left = f.tier === "SIG" && !matchMedia("(max-width: 760px)").matches;
-    $(left ? "toasts-sig" : "toasts").append(el);
+    $("toasts").append(el);
     if (f.tier === "INFO") setTimeout(close, 8000); // info fades; real findings stay until you act
   }
 
