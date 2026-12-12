@@ -203,6 +203,7 @@ main {
 .emerging .section-h { margin-top: 0.2rem; color: var(--p2); }
 .emerging .section-h .hint { color: var(--ink-3); }
 .emerging .overflow { margin-top: 0.4rem; }
+.week-h { margin-top: 0.2rem; color: var(--accent); }
 .lines li.sig { cursor: pointer; }
 .lines li.sig .bolt { width: 1.75rem; text-align: center; font-size: 1.05rem; }
 .lines li.sig .kw { font-family: var(--mono); color: var(--p2); }

@@ -440,7 +440,7 @@
     const minor = document.querySelector(".col-minor");
     // Short screens: emerging threats that don't fit move behind their own "+N more",
     // leaving room for the "+N more" that opens everything else (phones have no footer).
-    const reserve = $("week-list").children.length ? 56 : 0;
+    const reserve = $("week-list").children.length ? 90 : 0; // heading and "+N more"
     fitColumn(minor, "#emerging-list li", $("emerging-more"), Math.max(0, view.sigs.length - $("emerging-list").children.length), reserve);
     fitColumn(minor, "#week-list li", $("overflow-minor"));
   }
@@ -485,6 +485,7 @@
     // Capped so it stays a glance, not a list; everything else is in More.
     const minor = [...ranked.slice(TOP_N), ...view.later.filter((i) => i.title !== i.id)].slice(0, MINOR_N);
     $("week-list").replaceChildren(...minor.map(line));
+    $("week-h").hidden = !minor.length;
     renderEmerging();
     fit();
 
