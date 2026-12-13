@@ -5,3 +5,4 @@
 *.bak
 *.exe
 *.mov
+static/radar/data/catalog.json

@@ -6,6 +6,10 @@ on:
     # Pull requests only build the site as a check; they never deploy.
     pull_request:
         branches: [master]
+    schedule:
+        # Refresh CISA KEV + EPSS catalog and redeploy every 6 hours (UTC).
+        - cron: "15 */6 * * *"
+    workflow_dispatch:
 
 concurrency:
     group: pages-${{ github.ref }}
@@ -26,6 +30,14 @@ jobs:
               with:
                   fetch-depth: 0
 
+            - name: Set up Python
+              uses: actions/setup-python@v5
+              with:
+                  python-version: "3.12"
+
+            - name: Build Threat Radar catalog data
+              run: python3 tools/radar/build_catalog.py --workers 20 --seed-url https://maciejklim.github.io/radar/data/catalog.json
+
             - name: Cache Hugo resources
               uses: actions/cache@v6
               with:
@@ -43,7 +55,7 @@ jobs:
               run: hugo --minify --gc --cleanDestinationDir
 
             - name: Deploy 🚀
-              if: github.event_name == 'push'
+              if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
               uses: JamesIves/github-pages-deploy-action@v4
               with:
                   branch: gh-pages
