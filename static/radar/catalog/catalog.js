@@ -46,9 +46,15 @@
     if (p.get("stack") === "1") state.onlyStack = true;
     if (p.has("sort")) state.sort = p.get("sort") || "date-desc";
     if (p.has("page")) state.page = Math.max(1, parseInt(p.get("page"), 10) || 1);
-    if (p.has("cve")) state.expanded = (p.get("cve") || "").toUpperCase();
+    if (p.has("cve")) {
+      state.expanded = (p.get("cve") || "").toUpperCase();
+      if (!p.has("q") && !p.has("source") && !p.has("vendor") && !p.has("within") && !p.has("since") && !p.has("month")) {
+        state.q = state.expanded;
+      }
+    }
     if (!state.expanded && /^#CVE-\d{4}-\d{4,}$/i.test(location.hash)) {
       state.expanded = location.hash.slice(1).toUpperCase();
+      if (!state.q) state.q = state.expanded;
     }
   }
 
@@ -630,7 +636,12 @@
 
     if (state.expanded) {
       const idx = filtered.findIndex((x) => x.id === state.expanded);
-      if (idx >= 0) { state.page = Math.floor(idx / PAGE_SIZE) + 1; renderTable(); }
+      if (idx >= 0) {
+        state.page = Math.floor(idx / PAGE_SIZE) + 1;
+        renderTable();
+        const row = $("kev-tbody").querySelector(`tr.cve-row[data-id="${CSS.escape(state.expanded)}"]`);
+        if (row) requestAnimationFrame(() => row.scrollIntoView({ behavior: "smooth", block: "start" }));
+      }
     }
   }
 
