@@ -1,0 +1,123 @@
+{{- $author := .Site.Params.Author -}}
+{{- $sameAs := slice -}}
+{{- range $author.links -}}
+  {{- range $platform, $url := . -}}
+    {{- if and (not (strings.HasPrefix $url "mailto:")) (not (strings.HasSuffix $url "index.xml")) -}}
+      {{- $sameAs = $sameAs | append $url -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $authorImageURL := "" -}}
+{{- with $author.image -}}
+  {{- if or (strings.HasPrefix . "http:") (strings.HasPrefix . "https:") -}}
+    {{- $authorImageURL = . -}}
+  {{- else -}}
+    {{- with resources.Get . -}}
+      {{- $authorImageURL = .Permalink -}}
+    {{- else -}}
+      {{- $authorImageURL = . | absURL -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{ if .IsHome -}}
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "{{ site.Home.Permalink }}#website",
+        "name": "{{ .Site.Title | safeJS }}",
+        {{ with .Site.Params.description }}"description": "{{ . | safeJS }}",{{ end }}
+        {{ with .Site.Language.Locale }}"inLanguage": "{{ . }}",{{ end }}
+        "url": {{ site.Home.Permalink | safeURL }},
+        {{ with .Site.Params.keywords }}"keywords": {{ . }},{{ end }}
+        "publisher": {
+          "@id": "{{ site.Home.Permalink }}#person"
+        }
+      },
+      {
+        "@type": "Person",
+        "@id": "{{ site.Home.Permalink }}#person",
+        "name": "{{ $author.name | safeJS }}",
+        "url": {{ site.Home.Permalink | safeURL }},
+        {{ with $author.headline }}"jobTitle": "{{ . | safeJS }}",{{ end }}
+        {{ with .Site.Params.description }}"description": "{{ . | safeJS }}",{{ end }}
+        {{ if $authorImageURL }}"image": {{ $authorImageURL }},{{ end }}
+        "sameAs": [{{ range $i, $u := $sameAs }}{{ if $i }}, {{ end }}{{ $u }}{{ end }}]
+      }
+    ]
+  }
+  </script>
+{{ else }}
+  {{- $iso8601 := "2006-01-02T15:04:05-07:00" -}}
+  {{- with .Params.authors -}}
+    {{- with index hugo.Data.authors (index . 0 | lower) -}}
+      {{- $author = . -}}
+      {{- $sameAs = slice -}}
+      {{- range (or $author.social $author.links) -}}
+        {{- range $platform, $url := . -}}
+          {{- if and (not (strings.HasPrefix $url "mailto:")) (not (strings.HasSuffix $url "index.xml")) -}}
+            {{- $sameAs = $sameAs | append $url -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  <script type="application/ld+json">
+  [{
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "articleSection": "{{ (site.GetPage .Section).Title | safeJS }}",
+    "name": "{{ .Title | safeJS }}",
+    "headline": "{{ .Title | safeJS }}",
+    {{ with .Description }}"description": "{{ . | safeJS }}",{{ end }}
+    {{ with .Site.Language.Locale }}"inLanguage": "{{ . }}",{{ end }}
+    "url" : {{ .Permalink }},
+    "author" : {
+      "@type": "Person",
+      "@id": "{{ site.Home.Permalink }}#person",
+      "name": "{{ $author.name | safeJS }}"{{ if $authorImageURL }},
+      "image": {{ $authorImageURL }}{{ end }}{{ if $sameAs }},
+      "sameAs": [{{ range $i, $u := $sameAs }}{{ if $i }}, {{ end }}{{ $u }}{{ end }}]{{ end }}
+    },
+    {{ with .PublishDate }}"copyrightYear": "{{ .Format "2006" }}",{{ end }}
+    {{ with .Date }}"dateCreated": "{{ .Format $iso8601 }}",{{ end }}
+    {{ with .PublishDate }}"datePublished": "{{ .Format $iso8601 }}",{{ end }}
+    {{ with .ExpiryDate }}"expires": "{{ .Format $iso8601 }}",{{ end }}
+    {{ with .Lastmod }}"dateModified": "{{ .Format $iso8601 }}",{{ end }}
+    {{ if .Keywords }}
+    {{ with .Keywords }}"keywords": {{ . }},{{ end }}
+    {{ else }}
+    {{ with .Params.tags }}"keywords": {{ . }},{{ end }}
+    {{ end }}
+    "mainEntityOfPage": {{ .Permalink }},
+    "wordCount": {{ .WordCount | int }}
+  }{{ if site.Params.enableStructuredBreadcrumbs | default false }},
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {{- $position := 0 -}}
+      {{- range .Ancestors -}}
+        {{- if not .IsHome -}}
+          {{- $position = add $position 1 -}}
+          {
+            "@type": "ListItem",
+            "position": {{ $position }},
+            "name": "{{ .Title }}",
+            "item": {{ .Permalink }}
+          },
+        {{- end -}}
+      {{- end -}}
+      {{- $position = add $position 1 -}}
+      {
+        "@type": "ListItem",
+        "position": {{ $position }},
+        "name": "{{ .Title }}",
+        "item": {{ .Permalink }}
+      }
+    ]
+  }{{ end }}]
+  </script>
+{{ end }}

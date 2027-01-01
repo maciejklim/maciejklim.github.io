@@ -1,5 +1,6 @@
 ---
-title: "About Maciej"
+title: "About Maciej Klim"
+description: "About Maciej Klim — MSP Security Lead specializing in Microsoft 365 security, AiTM incident response, Windows forensics, and PowerShell automation."
 date: 2022-06-13T20:55:37+01:00
 draft: false
 layout: "simple"
@@ -78,7 +79,7 @@ This blog is where I document incident response case studies, forensic investiga
 <div class="cert-grid">
 
 <div class="cert-item">
-<img src="/img/cert-comptia-sec-plus.png">
+<img src="/img/cert-comptia-sec-plus.png" alt="CompTIA Security+ certification badge">
 <div>CompTIA Security+</div>
 <div class="issuer">CompTIA</div>
 </div>
@@ -91,13 +92,13 @@ This blog is where I document incident response case studies, forensic investiga
 <div class="cert-grid">
 
 <div class="cert-item">
-<img src="/img/cert-ms-102.svg">
+<img src="/img/cert-ms-102.svg" alt="Microsoft MS-102 Microsoft 365 Administrator certification badge">
 <div>MS-102 Configure your Microsoft 365 tenant</div>
 <div class="issuer">Microsoft</div>
 </div>
 
 <div class="cert-item">
-<img src="/img/cert-adds.svg">
+<img src="/img/cert-adds.svg" alt="Microsoft Active Directory Domain Services certification badge">
 <div>Active Directory Domain Services</div>
 <div class="issuer">Microsoft</div>
 </div>
@@ -110,31 +111,31 @@ This blog is where I document incident response case studies, forensic investiga
 <div class="cert-grid">
 
 <div class="cert-item">
-<img src="/img/cert-dnsfilter.png">
+<img src="/img/cert-dnsfilter.png" alt="DNSFilter Certified badge">
 <div>DNSFilter Certified</div>
 <div class="issuer">DNSFilter</div>
 </div>
 
 <div class="cert-item">
-<img src="/img/cert-connectsecure.png">
+<img src="/img/cert-connectsecure.png" alt="ConnectSecure Certified Administrator badge">
 <div>ConnectSecure Certified Administrator</div>
 <div class="issuer">ConnectSecure</div>
 </div>
 
 <div class="cert-item">
-<img src="/img/cert-sophos.png">
+<img src="/img/cert-sophos.png" alt="Sophos Firewall Engineer certification badge">
 <div>Sophos Firewall Engineer</div>
 <div class="issuer">Sophos</div>
 </div>
 
 <div class="cert-item">
-<img src="/img/cert-sophos.png">
+<img src="/img/cert-sophos.png" alt="Sophos Firewall Technician certification badge">
 <div>Sophos Firewall Technician</div>
 <div class="issuer">Sophos</div>
 </div>
 
 <div class="cert-item">
-<img src="/img/cert-lastpass.png">
+<img src="/img/cert-lastpass.png" alt="LastPass Deployment Specialist certification badge">
 <div>Lastpass Deployment Specialist</div>
 <div class="issuer">Lastpass</div>
 </div>

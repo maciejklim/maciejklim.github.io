@@ -19,10 +19,10 @@
     {{ $squareImage = $authorImage.Crop (printf "%dx%d" $shortSide $shortSide ) }}
     {{ end }}
     <img class="mb-2 h-36 w-36 rounded-xl" style="pointer-events:none;" width="144" height="144"
-      alt="{{ $.Site.Params.Author.name | default `Author` }}" src="{{ $final.RelPermalink }}">
+      alt="{{ $.Site.Params.Author.name | default `Author` }}{{ with $.Site.Params.Author.headline }} — {{ . }}{{ end }}" src="{{ $final.RelPermalink }}">
     {{ end }}
     {{ end }}
-    <h1 class="text-4xl font-extrabold">
+    <h1 class="text-4xl font-extrabold uppercase">
       {{ .Site.Params.Author.name | default .Site.Title }}
     </h1>
     {{ with .Site.Params.Author.headline }}
@@ -54,7 +54,7 @@
   <ul class="home-certs__list">
     {{ range . }}
     <li class="home-certs__item">
-      <img class="nozoom" src="{{ .logo | relURL }}" alt="" width="56" height="56" loading="lazy" draggable="false">
+      <img class="nozoom" src="{{ .logo | relURL }}" alt="{{ .name }} certification badge" width="56" height="56" loading="lazy" draggable="false">
       <span>{{ .name }}</span>
     </li>
     {{ end }}
