@@ -177,6 +177,10 @@ forgejoDefaultServer = "https://v11.next.forgejo.org"
   # yandex = ""
   # fediverse = ""
 
+[statcounter]
+  project = "13384732"
+  security = "a1d4d509"
+
 [rssnext]
   # feedId = ""
   # userId = ""
