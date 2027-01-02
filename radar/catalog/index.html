@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Catalog · Threat Radar</title>
+  <link rel="icon" href="/favicon-32x32.png">
+  <link rel="stylesheet" href="../portal.css?v=5">
+</head>
+<body>
+  <canvas id="sky" aria-hidden="true"></canvas>
+
+  <div class="portal-shell">
+    <header class="portal-bar">
+      <div class="portal-bar-left">
+        <a class="brand" href="/" title="Back to maciejklim.github.io" aria-label="Threat Radar, back to blog">
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="16" cy="16" r="14" />
+            <circle cx="16" cy="16" r="9" />
+            <circle cx="16" cy="16" r="4" />
+            <path class="sweep" d="M16 16 L16 2 A14 14 0 0 1 29.3 11.7 Z" />
+            <circle class="blip" cx="23" cy="9" r="1.8" />
+          </svg>
+          <span class="brand-name"><b>Threat</b><span>Radar</span></span>
+        </a>
+      </div>
+
+      <nav class="portal-nav" aria-label="Threat Radar views">
+        <a href="/radar/">Live Radar</a>
+        <a href="/radar/catalog/" aria-current="page">Catalog</a>
+      </nav>
+
+      <div class="portal-bar-right">
+        <span id="portal-utc" class="utc-pill">UTC --:--</span>
+        <button id="open-settings" type="button" class="ghost">Stack</button>
+        <a href="/" class="ghost">Blog</a>
+      </div>
+    </header>
+
+    <main class="portal-main">
+      <section class="hero">
+        <div>
+          <h1>Vulnerability Catalog</h1>
+          <p class="hero-sub">Official CISA KEV catalog and high-EPSS pre-KEV candidates, enriched with CVSS.</p>
+        </div>
+        <div class="hero-meta">
+          <span>KEV <b id="meta-ver">--</b></span>
+          <span>·</span>
+          <span>EPSS <b id="meta-epss">--</b></span>
+          <span>·</span>
+          <span>Synced <b id="meta-sync">--</b></span>
+        </div>
+      </section>
+
+      <section class="metric-strip" aria-label="Catalog summary">
+        <div class="metric">
+          <div id="kpi-total" class="metric-val">--</div>
+          <div class="metric-lbl">Tracked CVEs</div>
+          <div id="kpi-split" class="metric-sub">-- KEV · -- Pre-KEV</div>
+        </div>
+        <button id="kpi-30d-card" type="button" class="metric is-clickable" title="Filter to entries added in the last 30 days">
+          <div id="kpi-30d" class="metric-val">--</div>
+          <div class="metric-lbl">Added (30 days)</div>
+          <div id="kpi-7d" class="metric-sub">-- in the last 7 days</div>
+        </button>
+        <button id="kpi-ransom-card" type="button" class="metric is-clickable" title="Filter to known ransomware campaign use">
+          <div id="kpi-ransom" class="metric-val is-danger">--</div>
+          <div class="metric-lbl">Ransomware</div>
+          <div id="kpi-ransom-pct" class="metric-sub">-- of matching</div>
+        </button>
+        <button id="kpi-stack-card" type="button" class="metric is-clickable" title="Filter to CVEs matching your stack">
+          <div id="kpi-stack" class="metric-val is-accent">--</div>
+          <div class="metric-lbl">On Your Stack</div>
+          <div id="kpi-new-sub" class="metric-sub">matched against your stack</div>
+        </button>
+      </section>
+
+      <section class="toolbar" aria-label="Search and filters">
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+          <input id="f-q" class="search-input" type="search" placeholder="Search CVEs, vendors, products, CWE (-term excludes)" autocomplete="off" spellcheck="false" aria-label="Search vulnerability catalog">
+          <span class="search-slash" aria-hidden="true">/</span>
+        </div>
+
+        <div class="pill-group">
+          <button id="t-kev" type="button" class="chip" aria-pressed="false">CISA KEV</button>
+          <button id="t-prekev" type="button" class="chip" aria-pressed="false">Pre-KEV</button>
+          <button id="t-stack" type="button" class="chip" aria-pressed="false">My Stack</button>
+          <button id="t-ransom" type="button" class="chip" aria-pressed="false">Ransomware</button>
+          <button id="t-new" type="button" class="chip" aria-pressed="false" hidden>New</button>
+        </div>
+
+        <div class="toolbar-tools">
+          <button id="btn-toggle-filters" type="button" class="ghost" aria-expanded="false" aria-controls="panel-filters">Filters</button>
+          <button id="btn-toggle-trends" type="button" class="ghost" aria-expanded="false" aria-controls="panel-trends">Trends</button>
+        </div>
+      </section>
+
+      <section id="panel-filters" class="collapse-panel" hidden aria-label="Advanced filters">
+        <div class="filter-grid">
+          <div class="f-field">
+            <label for="f-since">Added Since</label>
+            <input id="f-since" type="date">
+          </div>
+          <div class="f-field">
+            <label for="f-due">Due Status</label>
+            <select id="f-due">
+              <option value="">Any</option>
+              <option value="due-soon">Due within 7 days</option>
+              <option value="upcoming">Upcoming (&gt;7d)</option>
+              <option value="overdue">Overdue</option>
+            </select>
+          </div>
+          <div class="f-field">
+            <label for="f-cvss">CVSS Severity</label>
+            <select id="f-cvss">
+              <option value="">Any</option>
+              <option value="critical">Critical (9.0+)</option>
+              <option value="high">High (7.0-8.9)</option>
+              <option value="medium">Medium (4.0-6.9)</option>
+              <option value="low">Low (&lt;4.0)</option>
+            </select>
+          </div>
+          <div class="f-field">
+            <label for="f-epss">EPSS Likelihood</label>
+            <select id="f-epss">
+              <option value="">Any</option>
+              <option value="0.5">&ge; 50%</option>
+              <option value="0.1">&ge; 10%</option>
+              <option value="0.01">&ge; 1%</option>
+            </select>
+          </div>
+        </div>
+        <div class="panel-foot">
+          <span class="panel-foot-hint">Filter state is shareable via URL. Export saves the current filtered view.</span>
+          <div class="panel-foot-actions">
+            <button id="btn-reset" type="button" class="ghost">Reset</button>
+            <button id="btn-copy-link" type="button" class="ghost">Copy link</button>
+            <button id="btn-copy-ids" type="button" class="ghost">Copy IDs</button>
+            <button id="btn-export-json" type="button" class="ghost">JSON</button>
+            <button id="btn-export-csv" type="button" class="ghost">CSV</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="panel-trends" class="collapse-panel" hidden aria-label="Catalog trends">
+        <div class="charts-grid">
+          <div>
+            <div class="chart-head">
+              <span class="chart-title">KEV Additions · Last 12 Months</span>
+              <span id="chart-months-meta" class="chart-meta">--</span>
+            </div>
+            <div id="chart-months" class="month-bars"></div>
+          </div>
+          <div>
+            <div class="chart-head">
+              <span class="chart-title">Top Vendors</span>
+              <span id="chart-vendors-meta" class="chart-meta">Click to filter</span>
+            </div>
+            <div id="chart-vendors" class="vendor-bars"></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="results-bar">
+        <div class="results-meta">
+          <span id="results-count">Loading catalog...</span>
+          <button id="btn-clear-inline" type="button" class="clear-link" hidden>Clear filters</button>
+        </div>
+        <div class="sort-wrap">
+          <label for="f-sort">Sort:</label>
+          <select id="f-sort">
+            <option value="date-desc">Newest</option>
+            <option value="date-asc">Oldest</option>
+            <option value="epss-desc">Highest EPSS</option>
+            <option value="cvss-desc">Highest CVSS</option>
+            <option value="due-asc">Due soonest</option>
+            <option value="id-desc">CVE ID</option>
+          </select>
+        </div>
+      </div>
+
+      <section class="table-wrap" aria-label="Catalog results">
+        <table class="cve-table">
+          <thead>
+            <tr>
+              <th class="sortable" data-sort="id">CVE</th>
+              <th>Vulnerability</th>
+              <th class="sortable sorted" data-sort="date">Added ▼</th>
+              <th class="sortable" data-sort="cvss">CVSS</th>
+              <th class="sortable" data-sort="epss">EPSS</th>
+            </tr>
+          </thead>
+          <tbody id="kev-tbody">
+            <tr><td colspan="5" class="state-box">Loading vulnerability catalog...</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <div class="pager-bar">
+        <span id="results-range"></span>
+        <div id="pager-bot" class="pager" aria-label="Pagination"></div>
+      </div>
+    </main>
+
+    <footer class="portal-footer">
+      <span>Sources: CISA KEV · FIRST EPSS · CVE.org</span>
+      <span>Stack stays in your browser.</span>
+    </footer>
+  </div>
+
+  <div id="portal-toast" class="portal-toast" role="status" aria-live="polite"></div>
+
+  <dialog id="settings">
+    <div>
+      <h2>Your stack</h2>
+      <p>One product or vendor per line. Shared across Live Radar and Catalog.</p>
+      <textarea id="stack" rows="14" spellcheck="false"></textarea>
+      <div class="actions">
+        <button type="button" id="cancel" class="ghost">Cancel</button>
+        <button type="button" id="save" class="primary">Save</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="../sky.js?v=1"></script>
+  <script src="../shared.js?v=4"></script>
+  <script src="catalog.js?v=2"></script>
+</body>
+</html>
